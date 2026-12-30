@@ -142,3 +142,5 @@ handoffs/
 # minijs
 .vite/
 .vercel
+
+.wrangler/

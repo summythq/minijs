@@ -4,8 +4,8 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#171918" media="(prefers-color-scheme: dark)" />
-    <meta name="theme-color" content="#f6f7f4" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#17130a" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#fff6ec" media="(prefers-color-scheme: light)" />
     <script>
       try {
         const theme = localStorage.getItem('minijs-site-theme') ?? localStorage.getItem('minijs:appearance')
@@ -17,7 +17,7 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" type="image/png" href="./icons/favicon-64.png" />
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
-    <link rel="preload" href="../node_modules/@fontsource/geist-sans/files/geist-sans-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="../site/public/fonts/figtree.woff2" as="font" type="font/woff2" crossorigin />
   </head>
   <body>
     <div class="desktop-window-grip" data-tauri-drag-region aria-hidden="true"></div>
@@ -27,7 +27,7 @@
     <div id="view-workspace" class="view view-workspace" hidden>
       <main class="workspace" id="workspace-content" tabindex="-1">
         <aside class="workspace-sidebar" aria-label="Your project">
-          <a class="workspace-back" href="#/" id="back-home"><i class="ph ph-arrow-left" aria-hidden="true"></i>Your projects</a>
+          <a class="workspace-back" href="#/" id="back-home"><i class="ph ph-arrow-left" aria-hidden="true"></i>Your games</a>
           <div class="project-title">
             <h1 id="project-title">Your game</h1>
             <span id="project-kind" class="kind-tag"></span>
@@ -38,32 +38,26 @@
           </div>
         <aside class="pane files-pane" id="files-pane" aria-label="Files">
           <div class="pane-head">
-            <h2><span class="files-label">Files</span><button id="toggle-files" class="files-toggle" type="button" aria-expanded="false" aria-controls="file-tree">Files<i class="ph ph-caret-down" aria-hidden="true"></i></button></h2>
+            <h2 class="files-title"><button id="toggle-files" class="files-toggle" type="button" aria-expanded="false" aria-controls="shelf file-tree">Pieces<i class="ph ph-caret-down" aria-hidden="true"></i></button></h2>
+            <button id="new-visual" class="btn new-piece" type="button" aria-haspopup="menu"><i class="ph ph-plus" aria-hidden="true"></i>New</button>
             <div class="icon-row">
-              <button id="new-file" class="icon-btn" type="button" title="New game file" aria-label="New game file">
-                <i class="ph ph-file-plus" aria-hidden="true"></i>
-              </button>
-              <button id="new-visual" class="icon-btn" type="button" title="New tile map, tile set, effect, sound or music" aria-label="New tile map, tile set, effect, sound or music" aria-haspopup="menu">
-                <i class="ph ph-plus" aria-hidden="true"></i>
-              </button>
               <button id="new-folder" class="icon-btn" type="button" title="New folder" aria-label="New folder">
                 <i class="ph ph-folder-plus" aria-hidden="true"></i>
-              </button>
-              <button id="upload" class="icon-btn" type="button" title="Add files" aria-label="Add files from your computer">
-                <i class="ph ph-upload-simple" aria-hidden="true"></i>
               </button>
               <button id="refresh" class="icon-btn" type="button" title="Reload files" aria-label="Reload the file list">
                 <i class="ph ph-arrows-clockwise" aria-hidden="true"></i>
               </button>
+              <button id="show-folders" class="icon-btn" type="button" title="Show files and folders" aria-label="Show files and folders" aria-pressed="false">
+                <i class="ph ph-folder-open" aria-hidden="true"></i>
+              </button>
             </div>
             <input id="upload-input" type="file" multiple hidden />
           </div>
-          <div id="file-tree" class="file-tree"></div>
+          <div id="shelf" class="shelf"></div>
+          <div id="file-tree" class="file-tree" hidden></div>
           <p id="files-status" class="files-status" role="status" aria-live="polite"></p>
           <div id="project-actions" class="project-actions"></div>
         </aside>
-
-        <aside class="pane lesson-pane" id="lesson-pane" aria-label="Lesson" hidden></aside>
           <div class="workspace-settings studio-settings">
             <button id="help" class="btn btn-ghost" type="button" title="Help" aria-label="Help with your game"><i class="ph ph-question" aria-hidden="true"></i>Help</button>
           </div>
@@ -104,11 +98,12 @@
               <canvas id="game" tabindex="0" aria-label="Game screen. Click it, then use the keyboard, mouse or a gamepad."></canvas>
             </div>
             <p class="hint">
-              <i class="ph ph-keyboard" aria-hidden="true"></i>Click the game, then use the keyboard, mouse or a gamepad.
+              <i class="ph ph-keyboard" aria-hidden="true"></i>Click the game to play it with your keyboard, mouse or gamepad.
             </p>
           </section>
 
           <section class="pane console-pane" aria-label="Game details">
+            <span id="helper" class="helper" aria-hidden="true"></span>
             <div class="tabs" role="tablist" aria-label="Game details">
               <button role="tab" id="tab-problems" data-tab="problems" aria-controls="panel-problems" aria-selected="true" type="button">
                 Problems <span id="problem-count" class="count" hidden></span>
@@ -117,7 +112,7 @@
                 Messages <span id="log-count" class="count" hidden></span>
               </button>
               <button role="tab" id="tab-watch" data-tab="watch" aria-controls="panel-watch" aria-selected="false" tabindex="-1" type="button">
-                Game values
+                Values
               </button>
               <button role="tab" id="tab-input" data-tab="input" aria-controls="panel-input" aria-selected="false" tabindex="-1" type="button">
                 Controls
@@ -152,6 +147,8 @@
         </section>
       </main>
     </div>
+
+    <div id="view-learn" class="view view-learn" hidden></div>
 
     <div id="view-play" class="view view-play" hidden></div>
 

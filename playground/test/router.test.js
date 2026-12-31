@@ -13,6 +13,7 @@ describe('router', () => {
       file: 'levels/one two.mini',
     })
     expect(parseRoute('#/learn')).toEqual({ view: 'learn' })
+    expect(parseRoute('#/learn/jump')).toEqual({ view: 'learn', level: 'jump' })
     expect(parseRoute('#/play/m1abc')).toEqual({ view: 'play', code: 'm1abc' })
     expect(parseRoute('#/open/m1abc')).toEqual({ view: 'open', code: 'm1abc' })
     expect(parseRoute('#/demo/cloud-hopper')).toEqual({ view: 'demo', example: 'cloud-hopper' })
@@ -24,6 +25,7 @@ describe('router', () => {
       { view: 'project', project: 'disk:x y', file: 'a/b c.mini' },
       { view: 'project', project: 'example:basics', file: null },
       { view: 'learn' },
+      { view: 'learn', level: 'own' },
       { view: 'play', code: 'm1Zz_-' },
       { view: 'demo', example: 'crypt-dash' },
     ]) {

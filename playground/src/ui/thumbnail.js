@@ -28,8 +28,8 @@ export async function createPreview(canvas, fs, path, { warmTicks = 40 } = {}) {
   // Letterbox in the game's own sky color, so the preview fills the card.
   box.style.background = program.game.background
   const fit = () => {
-    const rect = box.getBoundingClientRect()
-    if (rect.width > 0 && rect.height > 0) renderer.resize(rect.width, rect.height, Math.min(window.devicePixelRatio || 1, 2))
+    const { clientWidth: w, clientHeight: h } = box
+    if (w > 0 && h > 0) renderer.resize(w, h, Math.min(window.devicePixelRatio || 1, 2))
     drawWorld(renderer, sim, 1)
   }
   for (let i = 0; i < warmTicks; i++) sim.tick()

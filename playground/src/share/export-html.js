@@ -1,7 +1,7 @@
 // Export a game as one HTML file: the player, the compiled game and every
 // picture inside it. It opens from a double-click, with no internet.
 
-import { collectGameFiles, collectImageSources } from '@minijs/runtime'
+import { collectGameFiles, collectImageSources, isSprite } from '@minijs/runtime'
 import { imageCandidates } from '../files/project-assets.js'
 import { blobToDataUrl } from './bytes.js'
 
@@ -34,6 +34,7 @@ export async function collectImages(fs, gamePath, program) {
   /** @type {Record<string, string>} */
   const images = {}
   for (const src of collectImageSources(program).keys()) {
+    if (isSprite(src)) continue
     for (const path of imageCandidates(gamePath, src)) {
       if (!(await fs.exists(path))) continue
       images[src] = await blobToDataUrl(await fs.readBlob(path))
@@ -70,11 +71,11 @@ export async function collectFiles(fs, gamePath, program) {
 }
 
 /**
- * @param {{ title: string; program: Program; images: Record<string, string>; files?: Record<string, string>; playerSource: string }} options
+ * @param {{ title: string; program: Program; images: Record<string, string>; files?: Record<string, string>; cover?: string; playerSource: string }} options
  * @returns {string}
  */
-export function exportHtml({ title, program, images, files = {}, playerSource }) {
-  const data = JSON.stringify({ title, program, images, files }).replace(/</g, '\\u003c')
+export function exportHtml({ title, program, images, files = {}, cover, playerSource }) {
+  const data = JSON.stringify({ title, program, images, files, cover }).replace(/</g, '\\u003c')
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -91,7 +92,7 @@ export function exportHtml({ title, program, images, files = {}, playerSource })
 <script>
 (function () {
   var data = ${data};
-  MiniPlayer.mount({ root: document.getElementById('game'), program: data.program, images: data.images, files: data.files, title: data.title });
+  MiniPlayer.mount({ root: document.getElementById('game'), program: data.program, images: data.images, files: data.files, title: data.title, cover: data.cover });
 })();
 </script>
 </body>

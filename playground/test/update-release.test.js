@@ -14,7 +14,7 @@ function releaseFixture() {
   const platforms = {}
   const assets = []
   for (const [target, name] of Object.entries(names)) {
-    const url = `https://github.com/ambytionhq/minijs/releases/download/v0.2.0/${name}`
+    const url = `https://github.com/summythq/minijs/releases/download/v0.2.0/${name}`
     platforms[target] = { url, signature }
     if (!signatures[`${name}.sig`]) {
       signatures[`${name}.sig`] = signature

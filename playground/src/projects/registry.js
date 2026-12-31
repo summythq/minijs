@@ -88,22 +88,6 @@ export function createProject(name, files) {
 }
 
 /**
- * The tutorial's own project, made on first use.
- * @param {string} starter
- * @returns {Promise<ProjectFs>}
- */
-export async function tutorialProject(starter) {
-  const id = loadSetting('tutorial-project')
-  if (id) {
-    const existing = await projectById(id)
-    if (existing) return existing
-  }
-  const project = await createBrowserProject('Tutorial', { 'game.mini': starter })
-  saveSetting('tutorial-project', project.id)
-  return project
-}
-
-/**
  * Relative time like "just now", "5 minutes ago", "2 days ago".
  * @param {number} then ms
  * @param {number} [now]

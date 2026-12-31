@@ -14,7 +14,7 @@ function apply() {
   else root.dataset.theme = preference
   const dark = preference === 'dark' || (preference === 'system' && system.matches)
   document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
-    meta.setAttribute('content', dark ? '#171918' : '#f6f7f4')
+    meta.setAttribute('content', dark ? '#17130a' : '#fff6ec')
     meta.removeAttribute('media')
   })
   document.querySelectorAll('[data-appearance]').forEach((select) => {

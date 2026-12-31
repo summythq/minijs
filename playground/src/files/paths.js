@@ -66,7 +66,7 @@ const AUDIO_TYPES = /** @type {Record<string, string>} */ ({
   flac: 'audio/flac',
 })
 
-const TEXT_EXTENSIONS = new Set(['mini', 'txt', 'md', 'json', 'csv', 'js', 'css', 'html', 'xml', 'yml', 'yaml', 'toml', 'ini', 'log', 'tileset', 'tilemap', 'particles', 'sound', 'music'])
+const TEXT_EXTENSIONS = new Set(['mini', 'txt', 'md', 'json', 'csv', 'js', 'css', 'html', 'xml', 'yml', 'yaml', 'toml', 'ini', 'log', 'sprite', 'tileset', 'tilemap', 'particles', 'sound', 'music'])
 
 /** @typedef {'mini' | 'image' | 'audio' | 'text' | 'other'} FileKind */
 

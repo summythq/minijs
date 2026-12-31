@@ -1,10 +1,6 @@
 // minijs Studio: routes between the projects page, the workspace, the tutorial
 // and full-screen play, and keeps the app up to date.
 
-import '@fontsource/geist-sans/latin-400.css'
-import '@fontsource/geist-sans/latin-500.css'
-import '@fontsource/geist-sans/latin-600.css'
-import '@fontsource/geist-sans/latin-700.css'
 import '@fontsource/geist-mono/latin-400.css'
 import '@fontsource/geist-mono/latin-500.css'
 import './icons.css'
@@ -12,10 +8,8 @@ import './styles.css'
 
 import { IS_DESKTOP } from './desktop/env.js'
 import { MemoryFs } from './files/memory-fs.js'
-import { createLessonPanel } from './learn/lesson-panel.js'
-import { FIRST_GAME } from './learn/lessons.js'
 import { EXAMPLES } from './projects/examples.js'
-import { createProject, projectById, tutorialProject } from './projects/registry.js'
+import { createProject, projectById } from './projects/registry.js'
 import { applyUpdate, checkForUpdates, onUpdateProgress, onUpdateState, startOffline, updateVersion } from './pwa.js'
 import { go, parseRoute } from './router.js'
 import { decodePack, packFiles } from './share/pack.js'
@@ -25,6 +19,7 @@ import { openHelp } from './ui/help.js'
 import { toast } from './ui/toast.js'
 import { appearanceControl, startAppearance } from './ui/appearance.js'
 import { mountHome, newGame, noAccess, openFolder, unmountHome } from './views/home.js'
+import { mountLearn, unmountLearn } from './views/learn.js'
 import { mountPlay, unmountPlay } from './views/play.js'
 
 /** @import { Route } from './router.js' */
@@ -62,8 +57,9 @@ skipLink?.addEventListener('click', (event) => {
 /** @param {Route} route */
 async function show(route) {
   if (route.view !== 'home') unmountHome()
+  if (route.view !== 'learn') unmountLearn()
   if (route.view !== 'play' && route.view !== 'demo') await unmountPlay()
-  if (route.view !== 'project' && route.view !== 'learn') await workspaceModule?.unmountWorkspace()
+  if (route.view !== 'project') await workspaceModule?.unmountWorkspace()
 
   switch (route.view) {
     case 'home':
@@ -85,7 +81,7 @@ async function show(route) {
       return
     }
     case 'learn':
-      await showLesson()
+      mountLearn(route.level ?? null)
       return
     case 'demo': {
       const example = [...EXAMPLES.values()].find((e) => e.info.folder === route.example)
@@ -135,42 +131,6 @@ async function show(route) {
       return
     }
   }
-}
-
-async function showLesson() {
-  /** @type {ProjectFs} */
-  let project
-  try {
-    project = await tutorialProject(FIRST_GAME.starter)
-  } catch {
-    // No storage (private window): the lesson still works, it just won't be kept.
-    project = new MemoryFs('Tutorial', { 'game.mini': FIRST_GAME.starter })
-  }
-  const panel = createLessonPanel({
-    lesson: FIRST_GAME,
-    onApply: (apply) => void workspaceModule?.changeOpenText(apply),
-    onFinish: async (action) => {
-      if (action === 'showcase') go({ view: 'home' })
-      if (action === 'again') {
-        const ok = await confirmAction({
-          title: 'Start the lesson again?',
-          message: 'Your tutorial game goes back to an empty sky.',
-          action: 'Start again',
-        })
-        if (!ok) return
-        await project.writeText('game.mini', FIRST_GAME.starter)
-        panel.restart()
-        await workspaceModule?.openFile('game.mini')
-      }
-      if (action === 'keep') {
-        const name = await askText({ title: 'Keep your game', label: 'Name', value: 'My platformer', action: 'Keep it' })
-        if (!name) return
-        const copy = await createProject(name, { 'game.mini': await project.readText('game.mini') })
-        go({ view: 'project', project: copy.id, file: 'game.mini' })
-      }
-    },
-  })
-  await (await getWorkspace()).mountWorkspace({ project, file: 'game.mini', lessonPanel: panel.element, watch: panel })
 }
 
 function route() {
@@ -281,7 +241,7 @@ const MENU = {
   reference: () => openHelp(),
   website: async () => {
     const { openUrl } = await import('@tauri-apps/plugin-opener')
-    await openUrl('https://minijs.ambytion.net')
+    await openUrl('https://minijs.summyt.net')
   },
   'check-updates': async () => {
     const result = await checkForUpdates()

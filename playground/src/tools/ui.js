@@ -4,10 +4,10 @@
 // Icons named without their "ph-" start, listed here so scripts/subset-studio-icons.py keeps them:
 // ph-paint-brush ph-paint-bucket ph-eyedropper ph-selection ph-hand-grabbing ph-person-simple-run
 // ph-arrow-down ph-arrow-left ph-arrow-right ph-arrow-u-up-left ph-arrow-u-up-right ph-arrow-up
-// ph-check-circle ph-copy ph-cube ph-dice-five ph-download-simple ph-eraser ph-eye ph-eye-slash
+// ph-check-circle ph-copy ph-cube ph-dice-five ph-dots-three ph-download-simple ph-eraser ph-eye ph-eye-slash
 // ph-flip-horizontal ph-game-controller ph-grid-four ph-image ph-magic-wand ph-magnifying-glass-minus
 // ph-magnifying-glass-plus ph-map-trifold ph-music-notes ph-pencil-simple ph-play ph-plus ph-shuffle
-// ph-sparkle ph-speaker-high ph-speaker-slash ph-stack ph-trash ph-tree-structure ph-wave-sawtooth
+// ph-sparkle ph-upload-simple ph-file-text ph-speaker-high ph-speaker-slash ph-stack ph-trash ph-tree-structure ph-wave-sawtooth
 // ph-wave-sine ph-wave-square ph-wave-triangle ph-wind ph-x
 
 /**
@@ -84,6 +84,35 @@ export function textButton(text, onClick, options = {}) {
     onClick,
   }, options.icon ? icon(options.icon) : null, text)
 }
+
+/**
+ * A row of controls with one Tab stop: arrow keys move along it, Home and End jump.
+ * @param {string} label
+ * @param {...(HTMLElement | null | false)} children
+ * @returns {HTMLElement}
+ */
+export function toolbar(label, ...children) {
+  const bar = h('div', { class: 'tool-toolbar', role: 'toolbar', 'aria-label': label, focusgroup: 'toolbar wrap' }, ...children)
+  // Browsers that know focusgroup do all of this themselves.
+  if ('focusgroup' in HTMLElement.prototype) return bar
+  const items = () => /** @type {HTMLElement[]} */ ([...bar.querySelectorAll('button, input')])
+  /** @param {HTMLElement} active */
+  const stopAt = (active) => items().forEach((b) => { b.tabIndex = b === active ? 0 : -1 })
+  if (items().length > 0) stopAt(items()[0])
+  bar.addEventListener('focusin', (/** @type {FocusEvent} */ e) => stopAt(/** @type {HTMLElement} */ (e.target)))
+  bar.addEventListener('keydown', (/** @type {KeyboardEvent} */ e) => {
+    const all = items()
+    const at = all.indexOf(/** @type {HTMLElement} */ (e.target))
+    const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: all.length - 1 }[e.key]
+    if (to === undefined || at < 0) return
+    e.preventDefault()
+    all[(to + all.length) % all.length].focus()
+  })
+  return bar
+}
+
+/** A thin line between groups in a toolbar. */
+export const separator = () => h('span', { class: 'tool-toolbar-gap', role: 'separator', 'aria-orientation': 'vertical' })
 
 let nextId = 0
 const uid = (/** @type {string} */ base) => `${base}-${++nextId}`
@@ -308,8 +337,8 @@ export function fitCanvas(canvas, draw) {
 }
 
 /** A CSS variable's color, so canvases follow the light and dark themes. @param {string} name */
-export function cssColor(name) {
-  return getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+export function cssColor(name, from = document.documentElement) {
+  return getComputedStyle(from).getPropertyValue(name).trim()
 }
 
 export const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches

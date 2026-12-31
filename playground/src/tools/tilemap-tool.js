@@ -596,32 +596,24 @@ export function openTilemapTool(host, text, ctx) {
   function renderRight() {
     const layerRows = [...map.layers.keys()].reverse().map((l) => {
       const layer = map.layers[l]
-      return h('div', {
-        class: 'layer-row',
-        role: 'option',
-        'aria-selected': String(l === layerIndex),
-        tabIndex: 0,
-        onClick: () => {
-          layerIndex = l
-          renderRight()
-          invalidate()
-        },
-        onKeydown: (/** @type {KeyboardEvent} */ e) => {
-          if (e.key === 'Enter') {
-            layerIndex = l
-            renderRight()
-            invalidate()
-          }
-        },
-      },
+      return h('div', { class: `layer-row${l === layerIndex ? ' on' : ''}` },
         iconButton(layer.visible ? 'eye' : 'eye-slash', layer.visible ? `Hide ${layer.name}` : `Show ${layer.name}`, () => {
           layer.visible = !layer.visible
           commit()
           renderRight()
           invalidate()
         }),
-        h('span', { class: 'layer-name', text: layer.name }),
-        layer.front ? h('span', { class: 'tree-tag', text: 'in front' }) : null,
+        h('button', {
+          type: 'button',
+          class: 'layer-name',
+          'aria-pressed': String(l === layerIndex),
+          onClick: () => {
+            layerIndex = l
+            renderRight()
+            invalidate()
+            root.querySelector('.layer-name[aria-pressed="true"]')?.focus()
+          },
+        }, layer.name, layer.front ? h('span', { class: 'tree-tag', text: 'in front' }) : null),
       )
     })
     const layer = map.layers[layerIndex]
@@ -641,7 +633,7 @@ export function openTilemapTool(host, text, ctx) {
     const heightInput = h('input', { type: 'number', class: 'tool-input', id: 'map-height', min: 1, max: MAX_MAP_SIDE, value: map.height, onChange: () => resize(map.width, Number(heightInput.value)) })
     rightPanel.replaceChildren(
       group('Layers',
-        h('div', { class: 'layer-list', role: 'listbox', 'aria-label': 'Layers, top one first' }, ...layerRows),
+        h('div', { class: 'layer-list', role: 'group', 'aria-label': 'Layers, top one first' }, ...layerRows),
         h('div', { class: 'tool-row' },
           textButton('Layer', () => {
             map.layers.push(newLayer(`Layer ${map.layers.length + 1}`, map))

@@ -39,7 +39,7 @@ const clean = (text) => expect(compile(text).errors).toEqual([])
 
 describe('new files', () => {
   it('every kind opens and is valid', () => {
-    expect(Object.keys(VISUAL_KINDS).sort()).toEqual(['music', 'particles', 'sound', 'tilemap', 'tileset'])
+    expect(Object.keys(VISUAL_KINDS).sort()).toEqual(['music', 'particles', 'sound', 'sprite', 'tilemap', 'tileset'])
     expect(parseTileset(newFileText('tileset'))?.tiles.length).toBeGreaterThan(10)
     expect(parseTilemap(newFileText('tilemap', { tileset: 'x.tileset' }))?.tileset).toBe('x.tileset')
     expect(parseSong(newFileText('music'))?.tracks.length).toBe(4)

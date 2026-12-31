@@ -1,20 +1,61 @@
 // A tiny picture for each visual file in the file list: tiles, a little map, a burst
 // of colors, a sound's shape. They come from the file itself, so they change as it does.
 
-import { parseParticles, parseSong, parseSoundFile, parseTilemap, parseTileset, renderSound, terrainMask } from '@minijs/runtime'
+import { parseParticles, parseSprite, spriteCanvas, parseSong, parseSoundFile, parseTilemap, parseTileset, renderSound, terrainMask } from '@minijs/runtime'
+import { fileKind } from '../files/paths.js'
 import { visualKind } from './index.js'
 import { drawCell, frameCanvas } from './tile-draw.js'
 
 /** @import { ProjectFs } from '../files/project.js' */
 
 const SIZE = 36
+// Drawn four times as big as counted, so they stay sharp on the shelf.
+const SHARP = 4
 
 /** @returns {[HTMLCanvasElement, CanvasRenderingContext2D]} */
 function blank() {
   const canvas = document.createElement('canvas')
-  canvas.width = SIZE
-  canvas.height = SIZE
-  return [canvas, /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'))]
+  canvas.width = SIZE * SHARP
+  canvas.height = SIZE * SHARP
+  const c = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'))
+  c.scale(SHARP, SHARP)
+  return [canvas, c]
+}
+
+/** @param {Blob} blob */
+async function pictureThumb(blob) {
+  const url = URL.createObjectURL(blob)
+  try {
+    const image = new Image()
+    await new Promise((resolve, reject) => {
+      image.onload = resolve
+      image.onerror = reject
+      image.src = url
+    })
+    const [canvas, c] = blank()
+    const fit = SIZE / Math.max(image.naturalWidth, image.naturalHeight)
+    c.imageSmoothingEnabled = image.naturalWidth > SIZE * SHARP
+    const w = image.naturalWidth * fit
+    const h = image.naturalHeight * fit
+    c.drawImage(image, (SIZE - w) / 2, SIZE - h, w, h)
+    return canvas.toDataURL()
+  } catch {
+    return null
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+}
+
+/** @param {string} text */
+function spriteThumb(text) {
+  const sprite = parseSprite(text)
+  const picture = sprite ? spriteCanvas(sprite, sprite.animations[0].frames[0]) : null
+  if (!picture) return null
+  const [canvas, c] = blank()
+  c.imageSmoothingEnabled = false
+  const scale = Math.max(1, Math.floor((SIZE * SHARP) / Math.max(picture.width, picture.height))) / SHARP
+  c.drawImage(picture, (SIZE - picture.width * scale) / 2, SIZE - picture.height * scale, picture.width * scale, picture.height * scale)
+  return canvas
 }
 
 /** @param {string} text */
@@ -135,7 +176,7 @@ function musicThumb(text) {
  */
 export async function fileThumb(path, fs) {
   const kind = visualKind(path)
-  if (!kind) return null
+  if (!kind) return fileKind(path) === 'image' ? fs.readBlob(path).then(pictureThumb, () => null) : null
   try {
     const text = await fs.readText(path)
     /** @param {string} name */
@@ -148,7 +189,8 @@ export async function fileThumb(path, fs) {
     }
     /** @type {HTMLCanvasElement | null} */
     let canvas = null
-    if (kind === 'tileset') canvas = tilesetThumb(text)
+    if (kind === 'sprite') canvas = spriteThumb(text)
+    else if (kind === 'tileset') canvas = tilesetThumb(text)
     else if (kind === 'tilemap') canvas = await tilemapThumb(text, readTileset)
     else if (kind === 'particles') canvas = particlesThumb(text)
     else if (kind === 'sound') canvas = soundThumb(text)

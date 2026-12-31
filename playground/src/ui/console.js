@@ -4,6 +4,7 @@
 import { KEY_NAMES, MAX_PADS, MOUSE_BUTTONS, PAD_BUTTONS } from '@minijs/lang'
 import { formatNumber } from '@minijs/runtime'
 import { renderProblems } from '../problems.js'
+import { createM } from './m.js'
 
 /** @import { MiniError } from '@minijs/lang' */
 /** @import { Game } from '@minijs/runtime' */
@@ -83,6 +84,7 @@ export function createConsole(root, handlers) {
   const inputBody = q('#input-body')
   const problemCount = q('#problem-count')
   const logCount = q('#log-count')
+  const helper = createM(q('#helper'))
 
   /** @type {TabName} */
   let active = 'problems'
@@ -184,6 +186,7 @@ export function createConsole(root, handlers) {
     noProblemsText.textContent = running ? 'No problems. Your game is running.' : 'No problems.'
     problemCount.textContent = String(all.length)
     problemCount.hidden = all.length === 0
+    helper.set(all.length > 0)
   }
 
   function refreshWatch() {
@@ -306,6 +309,7 @@ export function createConsole(root, handlers) {
     },
     destroy() {
       clearInterval(timer)
+      helper.destroy()
     },
   }
 }

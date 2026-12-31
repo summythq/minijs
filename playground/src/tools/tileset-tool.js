@@ -6,7 +6,7 @@ import { MAX_PALETTE, MAX_TILES, PIXEL_CHARS, TILE_KEYS, TILE_SIZES, frameSize, 
 import { createPixelCanvas, nearestColor } from './pixel-canvas.js'
 import { blankTileset, makeTerrainSheet, starterTileset } from './starter-tiles.js'
 import { drawCell, frameCanvas, tileThumb } from './tile-draw.js'
-import { choice, createHistory, cssColor, fill, fitCanvas, group, h, icon, iconButton, prefersReducedMotion, slider, textButton, wireUndoKeys } from './ui.js'
+import { choice, createHistory, cssColor, fill, fitCanvas, group, h, icon, iconButton, prefersReducedMotion, separator, slider, textButton, toolbar, wireUndoKeys } from './ui.js'
 
 /** @import { TileDef, Tileset } from '@minijs/runtime/src/tiles/format.js' */
 /** @import { Tool, ToolContext } from './index.js' */
@@ -107,18 +107,18 @@ export function openTilesetTool(host, text, ctx) {
     painter.setMirror(mirror)
     mirrorButton.setAttribute('aria-pressed', String(mirror))
   }, { pressed: false })
-  const toolbar = h('div', { class: 'tool-toolbar', role: 'toolbar', 'aria-label': 'Painting tools' },
+  const bar = toolbar('Painting tools',
     toolButton('pencil', 'pencil-simple', 'Pencil'),
     toolButton('eraser', 'eraser', 'Eraser'),
     toolButton('bucket', 'paint-bucket', 'Fill an area'),
     toolButton('picker', 'eyedropper', 'Pick a color from the tile'),
-    h('span', { class: 'tool-toolbar-gap' }),
+    separator(),
     mirrorButton,
     iconButton('arrow-left', 'Slide left, wrapping around', () => painter.shift(-1, 0)),
     iconButton('arrow-right', 'Slide right, wrapping around', () => painter.shift(1, 0)),
     iconButton('arrow-up', 'Slide up, wrapping around', () => painter.shift(0, -1)),
     iconButton('arrow-down', 'Slide down, wrapping around', () => painter.shift(0, 1)),
-    h('span', { class: 'tool-toolbar-gap' }),
+    separator(),
     undoButton,
     redoButton,
   )
@@ -143,7 +143,7 @@ export function openTilesetTool(host, text, ctx) {
   })
   const frames = h('div', { class: 'frame-strip', role: 'listbox', 'aria-label': 'Animation frames' })
   const sheetHelp = h('p', { class: 'tool-help', text: 'Draw a small island in the left 3 by 3 squares: corners, edges and a middle. The top right square is for the inside corners. The empty squares are not used.' })
-  const middle = h('div', { class: 'tool-column tileset-middle' }, toolbar, paintBox, sheetHelp, h('div', { class: 'palette-row' }, palette, addColor), frames)
+  const middle = h('div', { class: 'tool-column tileset-middle' }, bar, paintBox, sheetHelp, h('div', { class: 'palette-row' }, palette, addColor), frames)
 
   // Right column
   const details = h('div', { class: 'tool-details' })

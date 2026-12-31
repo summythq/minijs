@@ -47,7 +47,6 @@
 .ph.ph-eyedropper::before { content: "\e568"; }
 .ph.ph-file::before { content: "\e230"; }
 .ph.ph-file-code::before { content: "\e914"; }
-.ph.ph-file-plus::before { content: "\e236"; }
 .ph.ph-file-text::before { content: "\e23a"; }
 .ph.ph-file-zip::before { content: "\e958"; }
 .ph.ph-flip-horizontal::before { content: "\ed6a"; }

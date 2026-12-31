@@ -10,7 +10,11 @@ const KEYWORDS = new Set(
     'move push stop set to add subtract from make remove change look play show text in restart random count of ' +
     'box circle left right up down ' +
     'tilemap tile hidden sound music particles burst start hide switch states state enter leave go volume pitch everywhere ' +
-    'touching enters wave fade hold attack wobble steps muffle crunch echo amount rate life speed direction spread drag colors color shape glow area'
+    'touching enters wave fade hold attack wobble steps muffle crunch echo amount rate life speed direction spread drag colors color shape glow area ' +
+    'room rooms ends next with has while changes lands bumps wall ceiling if otherwise repeat times time for each wait over ' +
+    'smoothly steadily bouncily springily quickly slowly toward away around nearest other forward back point turn face flip glide ' +
+    'squash stretch shake flash pause resume paused keep wrap camera zoom darkness inside stays big huge button saved chance ' +
+    'least most between distance angle scale opacity rounded remainder bounces top round hitbox layer scrolls repeats across down everywhere glows animates itself big on screen'
   ).split(' '),
 )
 
@@ -33,7 +37,7 @@ export const miniLanguage = StreamLanguage.define({
       }
       return 'string'
     }
-    if (stream.match(/^\d+(?:\.\d+)?/)) return 'number'
+    if (stream.match(/^\d+(?:\.\d+)?%?/)) return 'number'
     const word = stream.match(/^[A-Za-z][A-Za-z0-9_-]*/)
     if (word) return KEYWORDS.has(/** @type {RegExpMatchArray} */ (word)[0].toLowerCase()) ? 'keyword' : null
     stream.next()

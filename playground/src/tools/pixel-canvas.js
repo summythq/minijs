@@ -62,8 +62,8 @@ export function createPixelCanvas(canvas, options) {
     layout()
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
     ctx.clearRect(0, 0, cssW, cssH)
-    const a = cssColor('--checker-a')
-    const b = cssColor('--checker-b')
+    const a = cssColor('--checker-a', canvas)
+    const b = cssColor('--checker-b', canvas)
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
         ctx.fillStyle = (x + y) % 2 === 0 ? a : b
@@ -79,7 +79,7 @@ export function createPixelCanvas(canvas, options) {
     paintPixels(pixels, palette)
     // Grid lines, only when pixels are big enough to see them.
     if (scale >= 6) {
-      ctx.strokeStyle = cssColor('--border')
+      ctx.strokeStyle = cssColor('--border', canvas)
       ctx.globalAlpha = 0.55
       ctx.lineWidth = 1
       ctx.beginPath()
@@ -95,7 +95,7 @@ export function createPixelCanvas(canvas, options) {
       ctx.globalAlpha = 1
     }
     if (gridX > 0 || gridY > 0) {
-      ctx.strokeStyle = cssColor('--text-muted')
+      ctx.strokeStyle = cssColor('--text-muted', canvas)
       ctx.lineWidth = 1
       ctx.beginPath()
       for (let x = 0; gridX > 0 && x <= width; x += gridX) {
@@ -109,7 +109,7 @@ export function createPixelCanvas(canvas, options) {
       ctx.stroke()
     }
     if (hoverX >= 0 && !options.readOnly) {
-      ctx.strokeStyle = cssColor('--focus')
+      ctx.strokeStyle = cssColor('--focus', canvas)
       ctx.lineWidth = 2
       ctx.strokeRect(originX + hoverX * scale + 1, originY + hoverY * scale + 1, scale - 2, scale - 2)
       if (mirror) {
@@ -241,6 +241,42 @@ export function createPixelCanvas(canvas, options) {
     if (!drawing) draw()
   })
   canvas.addEventListener('contextmenu', (e) => e.preventDefault())
+
+  // Arrow keys move the square, Space or Enter paints it.
+  if (!options.readOnly) canvas.tabIndex = 0
+  canvas.addEventListener('focus', () => {
+    if (hoverX >= 0 || !canvas.matches(':focus-visible')) return
+    hoverX = Math.floor(width / 2)
+    hoverY = Math.floor(height / 2)
+    draw()
+  })
+  canvas.addEventListener('blur', () => {
+    hoverX = -1
+    draw()
+  })
+  canvas.addEventListener('keydown', (e) => {
+    if (options.readOnly || e.ctrlKey || e.metaKey || e.altKey) return
+    const move = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]
+    if (move) {
+      e.preventDefault()
+      hoverX = hoverX < 0 ? Math.floor(width / 2) : Math.max(0, Math.min(width - 1, hoverX + move[0]))
+      hoverY = hoverY < 0 ? Math.floor(height / 2) : Math.max(0, Math.min(height - 1, hoverY + move[1]))
+      draw()
+      return
+    }
+    if ((e.key !== ' ' && e.key !== 'Enter') || hoverX < 0) return
+    e.preventDefault()
+    if (tool === 'picker') {
+      const index = PIXEL_CHARS.indexOf(pixels[hoverY * width + hoverX])
+      if (index > 0) options.onPickColor(index)
+      return
+    }
+    if (tool === 'bucket') bucket(hoverX, hoverY, paintChar())
+    else put(hoverX, hoverY, paintChar())
+    draw()
+    options.onLive(frame())
+    options.onCommit(frame())
+  })
 
   const stopFit = fitCanvas(canvas, (w, h, r) => {
     cssW = w

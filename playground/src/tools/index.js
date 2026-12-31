@@ -3,6 +3,7 @@
 
 import { DEFAULT_PARTICLES, DEFAULT_SOUND, PARTICLE_PRESETS, SOUND_PRESETS } from '@minijs/lang'
 import { stringifyAsset } from '@minijs/runtime'
+import { blankSprite } from './starter-sprites.js'
 import { newTilesetText, starterTilemap } from './starter-tiles.js'
 
 /** @import { ProjectFs } from '../files/project.js' */
@@ -16,6 +17,9 @@ import { newTilesetText, starterTilemap } from './starter-tiles.js'
  * @property {(text: string) => void} save Save soon, and restart the game if it uses this file.
  * @property {(line: string) => Promise<void>} addToGame Put a line like `sound coin "coin.sound"` in the game file.
  * @property {(line: string) => Promise<boolean>} gameHasLine
+ * @property {() => Promise<string>} gameText
+ * @property {(change: (text: string) => string, said: string) => Promise<void>} changeGame Change the game file, save it and run it.
+ * @property {(sprite: import('@minijs/runtime/src/sprite.js').Sprite) => boolean} repaint Show a changed character in the running game right away.
  * @property {() => string | null} runPath The game file that is running.
  * @property {() => Promise<string[]>} gameThingNames The things in that game, for placing on maps.
  * @property {(extension: string) => Promise<string[]>} filesOfKind Project files ending in this extension.
@@ -31,13 +35,14 @@ import { newTilesetText, starterTilemap } from './starter-tiles.js'
  * @property {() => void} destroy
  */
 
-/** @typedef {'tileset' | 'tilemap' | 'particles' | 'sound' | 'music'} VisualKind */
+/** @typedef {'sprite' | 'tileset' | 'tilemap' | 'particles' | 'sound' | 'music'} VisualKind */
 
 /** @type {Record<VisualKind, { title: string; icon: string; blurb: string; base: string }>} */
 export const VISUAL_KINDS = {
-  tilemap: { title: 'Tile map', icon: 'map-trifold', blurb: 'Paint a level with tiles', base: 'level' },
-  tileset: { title: 'Tile set', icon: 'grid-four', blurb: 'Draw the tiles for your levels', base: 'tiles' },
-  particles: { title: 'Particle effect', icon: 'sparkle', blurb: 'Sparkles, smoke, fire and more', base: 'sparkle' },
+  sprite: { title: 'Character', icon: 'person-simple-run', blurb: 'Draw a hero, an enemy or a coin that moves', base: 'hero' },
+  tilemap: { title: 'Level', icon: 'map-trifold', blurb: 'Paint the ground, walls and coins', base: 'level' },
+  tileset: { title: 'Tiles', icon: 'grid-four', blurb: 'Draw the blocks your levels are made of', base: 'tiles' },
+  particles: { title: 'Effect', icon: 'sparkle', blurb: 'Sparkles, smoke, fire and more', base: 'sparkle' },
   sound: { title: 'Sound', icon: 'speaker-high', blurb: 'Make a sound effect from sliders', base: 'coin' },
   music: { title: 'Music', icon: 'music-notes', blurb: 'Write a looping tune on a grid', base: 'theme' },
 }
@@ -48,7 +53,7 @@ export const VISUAL_KINDS = {
  * @returns {VisualKind | null}
  */
 export function visualKind(path) {
-  const m = /\.(tileset|tilemap|particles|sound|music)$/i.exec(path)
+  const m = /\.(sprite|tileset|tilemap|particles|sound|music)$/i.exec(path)
   return m ? /** @type {VisualKind} */ (m[1].toLowerCase()) : null
 }
 
@@ -62,6 +67,8 @@ export function visualKind(path) {
  */
 export async function openTool(kind, host, text, ctx) {
   switch (kind) {
+    case 'sprite':
+      return (await import('./sprite-tool.js')).openSpriteTool(host, text, ctx)
     case 'tileset':
       return (await import('./tileset-tool.js')).openTilesetTool(host, text, ctx)
     case 'tilemap':
@@ -83,6 +90,8 @@ export async function openTool(kind, host, text, ctx) {
  */
 export function newFileText(kind, options = {}) {
   switch (kind) {
+    case 'sprite':
+      return stringifyAsset(blankSprite(16, 16))
     case 'tileset':
       return newTilesetText()
     case 'tilemap':

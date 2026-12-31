@@ -4,7 +4,7 @@
 import { ExamplesFs } from '../files/examples-fs.js'
 
 const texts = /** @type {Record<string, string>} */ (
-  import.meta.glob('../../../examples/**/*.{mini,tileset,tilemap,particles,sound,music}', { query: '?raw', import: 'default', eager: true })
+  import.meta.glob('../../../examples/**/*.{mini,sprite,tileset,tilemap,particles,sound,music}', { query: '?raw', import: 'default', eager: true })
 )
 const assetUrls = /** @type {Record<string, string>} */ (
   import.meta.glob('../../../examples/**/assets/*', { query: '?url', import: 'default', eager: true })
@@ -24,35 +24,35 @@ export const EXAMPLE_INFO = [
   {
     folder: 'cloud-hopper',
     name: 'Cloud Hopper',
-    blurb: 'A sky-high platformer. Hop the gaps, dodge the saws, grab all 20 stars.',
+    blurb: 'Ride a sleepy cloud, bounce off birds and find all 20 stars before the balloon leaves.',
     main: 'game.mini',
     kind: 'showcase',
   },
   {
     folder: 'star-defender',
     name: 'Star Defender',
-    blurb: 'Rocks and aliens fall faster every wave. Hold fire and survive.',
+    blurb: 'Rocks, jellies and crabs, and a mothership every third wave. Hold fire and survive.',
     main: 'game.mini',
     kind: 'showcase',
   },
   {
     folder: 'crypt-dash',
     name: 'Crypt Dash',
-    blurb: 'Sneak past the ghosts, find 8 gems and the key, then take the stairs out.',
+    blurb: 'It’s dark down there. Find 8 gems and the key, and flash your lantern when a ghost gets close.',
     main: 'game.mini',
     kind: 'showcase',
   },
   {
     folder: 'lantern-garden',
     name: 'Lantern Garden',
-    blurb: 'Every new tool in one small game: painted tile maps, sparkles, sounds, music and enemies with moods.',
+    blurb: 'Reach the big lantern before dark. Painted levels, sparkles, light, sounds and music in one small game.',
     main: 'game.mini',
     kind: 'systems',
   },
   {
     folder: 'basics',
     name: 'Basics',
-    blurb: 'Six small games, one idea each: jumping, clicking, pictures, controls.',
+    blurb: 'Seven small games, one idea each: jumping, clicking, pictures, light, controls.',
     main: 'platformer.mini',
     kind: 'basics',
   },

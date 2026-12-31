@@ -5,7 +5,7 @@
 // Link forms: <studio>#/play/<code> (opens straight into the game)
 //             <studio>#/open/<code> (offers to save it as a project)
 
-import { collectGameFiles, collectImageSources } from '@minijs/runtime'
+import { collectGameFiles, collectImageSources, isSprite } from '@minijs/runtime'
 import { compile } from '@minijs/lang'
 import { imageCandidates } from '../files/project-assets.js'
 import { basename, fileKind } from '../files/paths.js'
@@ -41,6 +41,7 @@ export async function packProject(fs, main, name) {
   const { program } = compile(source)
   if (program) {
     for (const src of collectImageSources(program).keys()) {
+      if (isSprite(src)) continue
       for (const path of imageCandidates(main, src)) {
         if (!(await fs.exists(path))) continue
         files[path] = await blobToDataUrl(await fs.readBlob(path))

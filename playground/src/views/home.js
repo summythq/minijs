@@ -1,12 +1,13 @@
-// The projects page: showcase games, your projects, folders, small examples and
-// the tutorial. Game cards show a live frame of the real game, and start
-// playing while the pointer is over them.
+// The projects page. Your games are screens standing in the grass, with the hero you drew
+// walking past them. Below the ground: the tutorial, games to take apart and small examples.
+// Every screen shows a live frame of the real game, and plays while the pointer is over it.
 
 import { canOpenFolders, forgetFolder, pickFolder } from '../files/folders.js'
 import { IdbFs, deleteBrowserProject, renameBrowserProject } from '../files/idb-fs.js'
 import { MemoryFs } from '../files/memory-fs.js'
 import { fileKind } from '../files/paths.js'
-import { FIRST_GAME } from '../learn/lessons.js'
+import { LEVELS, levelFiles } from '../learn/levels.js'
+import { learnHero, learnProgress, savedHero } from '../learn/progress.js'
 import { EXAMPLES } from '../projects/examples.js'
 import { createProject, firstFile, listProjects, timeAgo } from '../projects/registry.js'
 import { IS_DESKTOP } from '../desktop/env.js'
@@ -16,13 +17,14 @@ import { importZip, openPasteDialog } from '../share/dialogs.js'
 import { saveFile } from '../share/save-file.js'
 import { writeZip } from '../share/zip.js'
 import { downloadName } from '../share/export-html.js'
-import { loadSetting } from '../storage.js'
-import { STARTER_GAME } from '../templates.js'
+import { starterFiles } from '../templates.js'
 import { askText, confirmAction } from '../ui/dialog.js'
 import { openHelp } from '../ui/help.js'
 import { createPreview } from '../ui/thumbnail.js'
 import { toast } from '../ui/toast.js'
 import { appearanceControl } from '../ui/appearance.js'
+import { createM } from '../ui/m.js'
+import { createSpriteStage } from '../tools/sprite-stage.js'
 
 /** @import { ProjectFs } from '../files/project.js' */
 
@@ -40,6 +42,7 @@ const BASICS = /** @type {Record<string, string>} */ ({
   'clicker.mini': 'Click things, buy helpers',
   'hero.mini': 'Pictures and a walk cycle',
   'controls.mini': 'Every kind of input at once',
+  'firefly.mini': 'Rooms, light, and bats that find you',
 })
 
 /**
@@ -97,14 +100,14 @@ const previews = new IntersectionObserver(
  */
 function previewBox(fs, path, className) {
   const box = el('div', className)
-  box.classList.add('preview-loading')
+  box.classList.add('is-loading')
   const currentGeneration = generation
   const canvas = /** @type {HTMLCanvasElement} */ (el('canvas'))
   canvas.setAttribute('aria-hidden', 'true')
   box.append(canvas)
   if (!path) {
-    box.classList.remove('preview-loading')
-    box.classList.add('preview-empty')
+    box.classList.remove('is-loading')
+    box.classList.add('is-blank')
     box.append(icon('ph-game-controller'))
     return box
   }
@@ -112,13 +115,13 @@ function previewBox(fs, path, className) {
   lazyBox.startPreview = async () => {
     try {
       const preview = await createPreview(canvas, fs, path)
-      box.classList.remove('preview-loading')
+      box.classList.remove('is-loading')
       if (currentGeneration !== generation) {
         preview?.destroy()
         return
       }
       if (!preview) {
-        box.classList.add('preview-empty')
+        box.classList.add('is-blank')
         box.append(icon('ph-warning-circle'))
         return
       }
@@ -129,23 +132,13 @@ function previewBox(fs, path, className) {
       card.addEventListener('focusout', preview.pause)
       cleanup.push(preview.destroy)
     } catch {
-      box.classList.remove('preview-loading')
-      box.classList.add('preview-empty')
+      box.classList.remove('is-loading')
+      box.classList.add('is-blank')
       box.append(icon('ph-warning-circle'))
     }
   }
   previews.observe(box)
   return box
-}
-
-/** @param {string} title @param {string} [subtitle] @param {HTMLElement[]} [extra] */
-function sectionHead(title, subtitle, extra = []) {
-  const head = el('div', 'section-head')
-  const words = el('div')
-  words.append(el('h2', '', title))
-  if (subtitle) words.append(el('p', 'muted', subtitle))
-  head.append(words, ...extra)
-  return head
 }
 
 /** @param {string} name */
@@ -159,10 +152,10 @@ export async function newGame() {
   const name = await askText({ title: 'New game', label: 'Name', value: 'My game', action: 'Create' })
   if (!name) return
   try {
-    const project = await createProject(name, { 'game.mini': STARTER_GAME })
+    const project = await createProject(name, starterFiles())
     go({ view: 'project', project: project.id, file: 'game.mini' })
   } catch (error) {
-    toast(`I couldn't make the project: ${message(error)}`, { tone: 'error' })
+    toast(`I couldn't make the game: ${message(error)}`, { tone: 'error' })
   }
 }
 
@@ -178,7 +171,7 @@ export async function openFolder() {
         message: `"${folder.name}" has no game files yet. Add a starter game.mini so there is something to play?`,
         action: 'Add it',
       })
-      if (ok) await folder.writeText('game.mini', STARTER_GAME)
+      if (ok) for (const [file, text] of Object.entries(starterFiles())) await folder.writeText(file, text)
     }
     go({ view: 'project', project: folder.id, file: null })
   } catch (error) {
@@ -257,18 +250,6 @@ export async function mountHome() {
   unmountHome()
   view.hidden = false
   document.title = 'minijs Studio'
-  const lessonStep = Number(loadSetting(`lesson:${FIRST_GAME.id}:step`) ?? '0') || 0
-  const lessonDone = lessonStep >= FIRST_GAME.steps.length
-
-  // The projects page is the starting point, with no separate navigation bar.
-  const heading = el('header', 'home-heading')
-  const brand = el('a', 'brand')
-  brand.setAttribute('href', '#/')
-  const logo = /** @type {HTMLImageElement} */ (el('img', 'brand-mark'))
-  logo.src = './icons/icon-192.png'
-  logo.alt = ''
-  brand.append(logo, el('span', 'brand-name', 'minijs'), el('span', 'brand-studio', 'Studio'))
-  const tools = el('div', 'home-tools')
   const zipInput = /** @type {HTMLInputElement} */ (el('input'))
   zipInput.type = 'file'
   zipInput.accept = '.zip,application/zip'
@@ -283,110 +264,99 @@ export async function mountHome() {
       toast(message(error), { tone: 'error' })
     }
   })
-  const addMenu = button('ph-folder-open', 'Add existing', 'btn')
+  const addMenu = button('ph-folder-open', 'Bring one in', 'home-key')
   const additions = [
-    ['ph-file-zip', 'Import a game', () => zipInput.click()],
+    ['ph-file-zip', 'From a zip file', () => zipInput.click()],
     ['ph-clipboard-text', 'Paste a game', () => openPasteDialog()],
   ]
-  if (canOpenFolders()) {
-    additions.push(['ph-folder-open', 'Open folder', () => openFolder()])
-  }
+  if (canOpenFolders()) additions.push(['ph-folder-open', 'Open a folder', () => openFolder()])
   attachMenu(addMenu, additions)
-  const helpBtn = /** @type {HTMLButtonElement} */ (el('button', 'icon-btn icon-btn-lg'))
-  helpBtn.type = 'button'
-  helpBtn.setAttribute('aria-label', 'Help and language reference')
-  helpBtn.title = 'Help'
-  helpBtn.append(icon('ph-question'))
-  helpBtn.addEventListener('click', () => void openHelp())
-  const settings = el('div', 'studio-settings')
-  settings.append(helpBtn, appearanceControl())
-  const words = el('div', 'home-heading-copy')
-  words.append(
-    brand,
-    el('h1', '', 'Your projects'),
-    el('p', 'muted', 'Pick up where you left off, or start something new.'),
-  )
-  const newBtn = button('ph-plus', 'New game', 'btn btn-primary btn-lg')
+  const newBtn = button('ph-plus', 'New game', 'home-key is-gold')
   newBtn.addEventListener('click', () => void newGame())
-  tools.append(addMenu, newBtn, zipInput)
-  heading.append(words, tools)
+  const helpBtn = button('ph-question', 'Help', 'home-key is-quiet')
+  helpBtn.addEventListener('click', () => void openHelp())
 
-  const learn = /** @type {HTMLAnchorElement} */ (el('a', 'learn-card'))
-  learn.href = '#/learn'
-  const learnTop = el('div', 'learn-top')
-  learnTop.append(el('span', 'learn-label', 'Tutorial'), el('span', 'learn-time', '10 minutes'))
-  const learnCopy = el('div', 'learn-copy')
-  learnCopy.append(learnTop, el('h2', '', FIRST_GAME.title), el('p', 'muted', 'Make a platformer, one rule at a time.'))
-  const finishedLesson = FIRST_GAME.steps.reduce((source, step) => step.apply(source), FIRST_GAME.starter)
-  const lessonPreview = previewBox(new MemoryFs('Tutorial preview', { 'game.mini': finishedLesson }), 'game.mini', 'learn-preview')
-  learn.append(learnCopy, lessonPreview)
-  const learnGo = el('span', 'learn-go')
-  learnGo.append(lessonDone ? 'Open it again' : lessonStep > 0 ? `Continue at step ${lessonStep + 1}` : 'Start the tutorial', icon('ph-arrow-right'))
-  learn.append(learnGo)
+  // The world: a sky, your games, and the ground they stand on.
+  const world = el('header', 'home-world')
+  const bar = el('div', 'home-bar')
+  const brand = el('a', 'home-brand')
+  brand.setAttribute('href', '#/')
+  brand.setAttribute('aria-label', 'minijs Studio')
+  const mark = el('span', 'home-mark')
+  cleanup.push(createM(mark).destroy)
+  brand.append(mark, el('span', '', 'Studio'))
+  const barTools = el('div', 'home-bar-tools')
+  barTools.append(helpBtn, appearanceControl())
+  bar.append(brand, barTools)
+  const top = el('div', 'home-top')
+  const keys = el('div', 'home-keys')
+  keys.append(newBtn, addMenu, zipInput)
+  top.append(el('h1', '', 'Your games'), keys)
+  const grid = el('div', 'home-screens')
+  grid.setAttribute('aria-busy', 'true')
+  const hero = createSpriteStage(savedHero, () => 0)
+  hero.element.classList.add('home-hero')
+  hero.element.setAttribute('aria-hidden', 'true')
+  hero.element.querySelector('canvas')?.setAttribute('tabindex', '-1')
+  cleanup.push(hero.destroy)
+  world.append(drawing('cloud1'), drawing('balloon'), bar, top, grid, hero.element)
 
-  // Showcase games.
-  const showcase = el('section', 'home-section')
-  showcase.append(sectionHead('Find your next idea', 'Try a game, then make your own version.'))
-  const bento = el('div', 'showcase-grid')
-  const showcases = [...EXAMPLES.values()].filter((e) => e.info.kind === 'showcase')
-  const genres = { 'cloud-hopper': 'Platformer', 'star-defender': 'Arcade', 'crypt-dash': 'Adventure' }
-  showcases.forEach(({ info, fs }, i) => {
-    const card = el('article', `card showcase-card ${i === 0 ? 'is-feature' : ''}`)
-    card.append(previewBox(fs, info.main, 'card-preview'))
-    const body = el('div', 'card-body')
-    const text = el('div', 'card-text')
-    text.append(el('span', 'game-genre', genres[info.folder] ?? 'Game'), el('h3', '', info.name), el('p', 'muted', info.blurb))
-    const actions = el('div', 'card-actions')
-    const play = button('ph-play', 'Play', 'btn btn-primary')
-    play.addEventListener('click', () => go({ view: 'demo', example: info.folder }))
-    const open = button('ph-code', 'Open', 'btn')
-    open.addEventListener('click', () => go({ view: 'project', project: fs.id, file: info.main }))
-    actions.append(play, open)
-    body.append(text, actions)
-    card.append(body)
-    bento.append(card)
-  })
-  showcase.append(bento, learn)
-
-  // Your projects (filled in once loaded).
-  const mine = el('section', 'home-section')
-  const mineGrid = el('div', 'project-grid')
-  mineGrid.setAttribute('aria-busy', 'true')
-  for (let i = 0; i < 2; i++) {
-    const skeleton = el('div', 'project-skeleton')
-    skeleton.setAttribute('aria-hidden', 'true')
-    mineGrid.append(skeleton)
-  }
-  const mineCount = el('span', 'count')
-  mine.append(sectionHead('Recently edited', undefined, [mineCount]), mineGrid)
-
+  const older = el('section', 'home-older')
+  older.hidden = true
   const folders = el('section', 'home-section')
   folders.hidden = true
+
+  // The tutorial, stuck on its second level until somebody helps.
+  const progress = learnProgress()
+  const learn = /** @type {HTMLAnchorElement} */ (el('a', 'home-learn'))
+  learn.href = '#/learn'
+  const learnCopy = el('div', 'home-learn-copy')
+  const learnGo = el('span', 'home-learn-go')
+  learnGo.append(progress.done === 0 ? 'Fix it' : progress.done < progress.total ? `Go on with level ${progress.done + 1}` : 'Play it again', icon('ph-arrow-right'))
+  learnCopy.append(
+    drawing('wrench'),
+    el('h2', '', 'This game is broken'),
+    el('p', '', 'Your hero can’t get over the gap, because nobody wrote the rule for jumping. Fix eight little levels and you’ll know how to make your own.'),
+    learnGo,
+  )
+  const level = LEVELS[1]
+  learn.append(learnCopy, previewBox(new MemoryFs('Tutorial preview', { ...levelFiles(), 'hero.sprite': learnHero(), 'game.mini': level.source(level.start) }), 'game.mini', 'home-learn-screen'))
+
+  // Bigger games.
+  const showcase = el('section', 'home-section')
+  showcase.append(el('h2', '', 'Games to take apart'))
+  const shows = el('div', 'home-shows')
+  for (const { info, fs } of [...EXAMPLES.values()].filter((e) => e.info.kind === 'showcase')) {
+    const card = el('article', 'home-show card')
+    const play = button('ph-play', 'Play', 'home-key')
+    play.setAttribute('aria-label', `Play ${info.name}`)
+    play.addEventListener('click', () => go({ view: 'demo', example: info.folder }))
+    const open = button('ph-code', 'See the rules', 'home-key is-quiet')
+    open.setAttribute('aria-label', `See the rules of ${info.name}`)
+    open.addEventListener('click', () => go({ view: 'project', project: fs.id, file: info.main }))
+    const actions = el('div', 'home-keys')
+    actions.append(play, open)
+    card.append(previewBox(fs, info.main, 'home-screen'), el('h3', '', info.name), el('p', '', info.blurb), actions)
+    shows.append(card)
+  }
+  showcase.append(shows)
 
   // Small examples.
   const basics = EXAMPLES.get('example:basics')
   const small = el('section', 'home-section')
   if (basics) {
-    small.append(sectionHead('Little games to learn from', 'Borrow a rule, try an idea, or start from one of these.'))
-    const list = el('div', 'basics-grid')
+    small.append(el('h2', '', 'Small ones, one idea each'))
+    const list = el('div', 'home-smalls')
+    /** @param {ProjectFs} fs @param {string} path @param {string} name @param {string} about */
+    const add = (fs, path, name, about) => {
+      const a = /** @type {HTMLAnchorElement} */ (el('a', 'home-small card'))
+      a.href = `#/p/${encodeURIComponent(fs.id)}/${encodeURIComponent(path)}`
+      a.append(previewBox(fs, path, 'home-screen'), el('strong', '', name), el('span', '', about))
+      list.append(a)
+    }
     const garden = EXAMPLES.get('example:lantern-garden')
-    if (garden) {
-      const a = /** @type {HTMLAnchorElement} */ (el('a', 'basics-item'))
-      a.href = `#/p/${encodeURIComponent(garden.fs.id)}/${encodeURIComponent(garden.info.main)}`
-      const t = el('div')
-      t.append(el('span', 'basics-name', garden.info.name), el('span', 'muted small', 'Tile maps, particles, sound, music and states'))
-      a.append(icon('ph-map-trifold'), t, icon('ph-arrow-up-right'))
-      list.append(a)
-    }
-    for (const [path] of basics.fs.texts) {
-      const a = /** @type {HTMLAnchorElement} */ (el('a', 'basics-item'))
-      a.href = `#/p/${encodeURIComponent(basics.fs.id)}/${encodeURIComponent(path)}`
-      const t = el('div')
-      t.append(el('span', 'basics-name', path.replace(/\.mini$/, '').replace(/-/g, ' ')), el('span', 'muted small', BASICS[path] ?? ''))
-      const icons = { 'platformer.mini': 'ph-person-simple-run', 'coin-dash.mini': 'ph-coins', 'dodge.mini': 'ph-meteor', 'clicker.mini': 'ph-cursor-click', 'hero.mini': 'ph-image', 'controls.mini': 'ph-game-controller' }
-      a.append(icon(icons[path] ?? 'ph-file-code'), t, icon('ph-arrow-up-right'))
-      list.append(a)
-    }
+    for (const [path] of basics.fs.texts) if (path.endsWith('.mini')) add(basics.fs, path, path.replace(/\.mini$/, '').replace(/-/g, ' '), BASICS[path] ?? '')
+    if (garden) add(garden.fs, garden.info.main, garden.info.name, 'Painted levels, sparkles, sound and music')
     small.append(list)
   }
 
@@ -408,11 +378,11 @@ export async function mountHome() {
       else if (s === 'error') update.append(icon('ph-warning-circle'), IS_DESKTOP ? 'Could not check for updates' : 'Offline setup unavailable')
     }),
   )
-  const company = /** @type {HTMLAnchorElement} */ (el('a', 'muted', 'Made by Ambytion'))
-  company.href = 'https://ambytion.net'
+  const company = /** @type {HTMLAnchorElement} */ (el('a', 'muted', 'Made by summyt'))
+  company.href = 'https://summyt.net'
   company.target = '_blank'
   company.rel = 'noopener'
-  footer.append(version, update, settings, company)
+  footer.append(version, update, company)
   if (IS_DESKTOP) {
     const check = button('ph-arrows-clockwise', 'Check for updates', 'link-btn')
     check.addEventListener('click', async () => {
@@ -428,143 +398,146 @@ export async function mountHome() {
   const main = el('main', 'home-main')
   main.id = 'home-content'
   main.tabIndex = -1
-  main.append(heading, mine, folders, showcase, small)
-  view.replaceChildren(main, footer)
+  main.append(older, folders, learn, showcase, small)
+  view.replaceChildren(world, main, footer)
 
   try {
-    await fillProjects(mineGrid, mineCount, folders)
-  } catch (error) {
-    const retry = button('ph-arrows-clockwise', 'Try again', 'btn')
+    await fillProjects(grid, older, folders)
+  } catch {
+    const retry = button('ph-arrows-clockwise', 'Try again', 'home-key')
     retry.addEventListener('click', () => void mountHome())
-    mineGrid.replaceChildren(el('p', 'files-status', 'Your projects could not open. Try again in a moment.'), retry)
+    const words = el('div', 'home-empty')
+    words.append(el('p', '', 'Your games didn’t open. They’re still saved.'), retry)
+    grid.replaceChildren(words)
   } finally {
-    mineGrid.setAttribute('aria-busy', 'false')
+    grid.setAttribute('aria-busy', 'false')
   }
 }
 
+const ART = /** @type {Record<string, string>} */ (import.meta.glob('../art/*.webp', { query: '?url', import: 'default', eager: true }))
+
+/** A drawing that only decorates. @param {string} name a file in src/art */
+function drawing(name) {
+  const img = /** @type {HTMLImageElement} */ (el('img', `home-art is-${name}`))
+  img.src = ART[`../art/${name}.webp`]
+  img.alt = ''
+  img.draggable = false
+  return img
+}
+
+/** How many games stand in the grass. The others are listed under the ground. */
+const standing = () => (window.innerWidth > 1000 ? 4 : window.innerWidth > 640 ? 2 : 1)
+
 /**
  * @param {HTMLElement} grid
- * @param {HTMLElement} count
+ * @param {HTMLElement} older
  * @param {HTMLElement} folders
  */
-async function fillProjects(grid, count, folders) {
+async function fillProjects(grid, older, folders) {
   const list = await listProjects()
-  const tutorialId = loadSetting('tutorial-project')
+  const again = () => fillProjects(grid, older, folders)
   grid.replaceChildren()
-  count.textContent = String(list.browser.length)
-  count.hidden = list.browser.length === 0
-  if (!list.storageWorks) {
-    grid.append(el('p', 'muted', 'This browser is not keeping files (a private window can do that). Open a folder or export your games to keep them.'))
+  older.replaceChildren()
+  const STANDING = standing()
+  older.hidden = list.browser.length <= STANDING
+  if (!list.storageWorks || list.browser.length === 0) {
+    const empty = el('p', 'home-empty', list.storageWorks
+      ? 'Nothing here yet. Your games will stand in this field, and they save themselves.'
+      : 'This browser isn’t keeping files, which happens in a private window. Export your games to keep them.')
+    // Until your own games stand here, some neighbors do.
+    const crowd = el('div', 'home-crowd')
+    crowd.append(drawing('ghost'), drawing('cookie'), drawing('star'))
+    grid.append(empty, crowd)
   }
+  const rest = el('div', 'home-smalls')
   for (const [index, record] of list.browser.entries()) {
     const fs = new IdbFs(record.id, record.name)
-    const card = el('article', `card project-card${index === 0 ? ' is-recent' : ''}`)
     const path = await firstFile(fs).catch(() => null)
-    const link = /** @type {HTMLAnchorElement} */ (el('a', 'card-link'))
+    const card = el('article', index < STANDING ? 'home-game card' : 'home-small card')
+    const link = /** @type {HTMLAnchorElement} */ (el('a', 'home-game-link', record.name))
     link.href = `#/p/${encodeURIComponent(fs.id)}`
-    link.setAttribute('aria-label', `Open ${record.name}`)
-    card.append(previewBox(fs, path, 'card-preview'))
-    const body = el('div', 'card-body')
-    const text = el('div', 'card-text')
-    const title = el('h3', '', record.name)
-    text.append(title, el('p', 'muted small', `${fs.id === tutorialId ? 'Tutorial, ' : ''}edited ${timeAgo(record.updated)}`))
-    const continueLabel = el('span', 'project-continue', index === 0 ? 'Continue creating' : 'Open project')
-    continueLabel.append(icon('ph-arrow-right'))
-    text.append(continueLabel)
-    const more = /** @type {HTMLButtonElement} */ (el('button', 'icon-btn'))
+    const more = /** @type {HTMLButtonElement} */ (el('button', 'home-more'))
     more.type = 'button'
     more.setAttribute('aria-label', `More for ${record.name}`)
     more.append(icon('ph-dots-three'))
-    attachMenu(more, [
-      [
-        'ph-pencil-simple',
-        'Rename',
-        async () => {
-          const name = await askText({ title: 'Rename project', label: 'Name', value: record.name, action: 'Rename' })
-          if (!name) return
-          await renameBrowserProject(record.id, name)
-          await fillProjects(grid, count, folders)
-        },
-      ],
-      [
-        'ph-copy',
-        'Duplicate',
-        async () => {
-          /** @type {Record<string, string | Blob>} */
-          const files = {}
-          for (const e of await fs.list()) if (e.kind === 'file') files[e.path] = await fs.readBlob(e.path)
-          for (const [p, b] of Object.entries(files)) {
-            const k = fileKind(p)
-            if ((k === 'mini' || k === 'text') && b instanceof Blob) files[p] = await b.text()
-          }
-          await createProject(`${record.name} copy`, files)
-          await fillProjects(grid, count, folders)
-        },
-      ],
-      ['ph-file-zip', 'Download zip', async () => void (await saveFile(await projectZip(fs), downloadName(record.name, 'zip')))],
-      [
-        'ph-trash',
-        'Delete',
-        async () => {
-          const ok = await confirmAction({
-            title: 'Delete this project?',
-            message: `"${record.name}" and all its files will be gone from ${IS_DESKTOP ? 'this app' : 'this browser'}. Download a zip first if you might want it back.`,
-            action: 'Delete',
-            danger: true,
-          })
-          if (!ok) return
-          await deleteBrowserProject(record.id)
-          await fillProjects(grid, count, folders)
-        },
-        true,
-      ],
-    ])
-    body.append(text, more)
-    card.append(body, link)
-    grid.append(card)
+    attachMenu(more, projectMenu(record, fs, again))
+    const name = el('div', 'home-name')
+    const words = el('div')
+    const title = el('h3')
+    title.append(link)
+    words.append(title, el('p', '', timeAgo(record.updated)))
+    name.append(words, more)
+    card.append(previewBox(fs, path, 'home-screen'), name)
+    if (index < STANDING) grid.append(card)
+    else rest.append(card)
   }
-  if (list.browser.length === 0 && list.storageWorks) {
-    const empty = el('div', 'empty-card')
-    const emptyWords = el('div', 'empty-words')
-    emptyWords.append(
-      el('h3', '', 'Make something that’s yours'),
-      el('p', 'muted', 'Your games save as you go. Start with a blank canvas, or learn by making your first platformer.'),
-    )
-    const actions = el('div', 'empty-actions')
-    const create = button('ph-plus', 'Create your first game', 'btn btn-primary')
-    create.addEventListener('click', () => void newGame())
-    const lesson = /** @type {HTMLAnchorElement} */ (el('a', 'btn btn-ghost', 'Start the tutorial'))
-    lesson.href = '#/learn'
-    actions.append(create, lesson)
-    emptyWords.append(actions)
-    empty.append(icon('ph-folder-simple-plus'), emptyWords)
-    grid.append(empty)
-  }
+  if (!older.hidden) older.append(el('h2', '', 'Older ones'), rest)
 
   folders.replaceChildren()
   folders.hidden = list.folders.length === 0
   if (list.folders.length > 0) {
-    folders.append(sectionHead('Your folders', 'Changes save straight into these folders.'))
-    const rows = el('div', 'folder-list')
+    folders.append(el('h2', '', 'Folders on this computer'))
+    const rows = el('div', 'home-folders')
     for (const folder of list.folders) {
-      const row = el('div', 'folder-row')
-      const open = button('ph-folder-open', folder.name, 'folder-open')
+      const row = el('div', 'home-folder')
+      const open = button('ph-folder-open', folder.name, 'home-folder-open')
       const where = /** @type {{ root?: string }} */ (folder).root
       if (where) open.title = where
       open.addEventListener('click', async () => {
         if (await folder.ensureAccess()) go({ view: 'project', project: folder.id, file: null })
         else toast(noAccess(folder.name), { tone: 'error' })
       })
-      const forget = button('ph-x', 'Forget', 'btn btn-ghost')
+      const forget = button('ph-x', 'Take off this list', 'home-key is-quiet')
       forget.addEventListener('click', async () => {
         await forgetFolder(folder.id)
-        await fillProjects(grid, count, folders)
+        await again()
       })
       row.append(open, forget)
       rows.append(row)
     }
     folders.append(rows)
   }
+}
+
+/**
+ * What you can do with one of your games.
+ * @param {import('../files/idb-fs.js').ProjectRecord} record
+ * @param {IdbFs} fs
+ * @param {() => Promise<void>} again
+ * @returns {Array<[string, string, () => void | Promise<void>, boolean?]>}
+ */
+function projectMenu(record, fs, again) {
+  return [
+    ['ph-pencil-simple', 'Rename', async () => {
+      const name = await askText({ title: 'Rename this game', label: 'Name', value: record.name, action: 'Rename' })
+      if (!name) return
+      await renameBrowserProject(record.id, name)
+      await again()
+    }],
+    ['ph-copy', 'Make a copy', async () => {
+      /** @type {Record<string, string | Blob>} */
+      const files = {}
+      for (const e of await fs.list()) if (e.kind === 'file') files[e.path] = await fs.readBlob(e.path)
+      for (const [p, b] of Object.entries(files)) {
+        const k = fileKind(p)
+        if ((k === 'mini' || k === 'text') && b instanceof Blob) files[p] = await b.text()
+      }
+      await createProject(`${record.name} copy`, files)
+      await again()
+    }],
+    ['ph-file-zip', 'Download as a zip', async () => void (await saveFile(await projectZip(fs), downloadName(record.name, 'zip')))],
+    ['ph-trash', 'Delete', async () => {
+      const ok = await confirmAction({
+        title: `Delete ${record.name}?`,
+        message: `The game and everything in it will be gone from ${IS_DESKTOP ? 'this app' : 'this browser'}, and you can't get it back. Download a zip first if you might want it.`,
+        action: 'Delete',
+        danger: true,
+      })
+      if (!ok) return
+      await deleteBrowserProject(record.id)
+      await again()
+    }, true],
+  ]
 }
 
 export function unmountHome() {

@@ -1,64 +1,86 @@
 // Starting points for new projects and new files.
 
-/** A small game that already moves with keyboard, gamepad and touch. */
-export const STARTER_GAME = `# My game
-# Arrow keys, WASD, a gamepad, or the on-screen buttons on a phone.
+import { stringifyAsset } from '@minijs/runtime'
+import { learnHero } from './learn/progress.js'
+import { starterSprite } from './tools/starter-sprites.js'
+
+/** A small game with your hero in it, ready to be changed. It needs `hero.sprite` and `coin.sprite`. */
+export const STARTER_GAME = `# My game. Change a number and watch what happens.
 
 game
   size 320 by 180
   pixel art
-  background midnight blue
+  background #87ceeb
+  gravity 0.4
   touch buttons
 
-control go-left
-  left key
-  a key
-  gamepad left
+coins starts at 0
+sound ding like coin
+particles sparkle like sparkle
 
-control go-right
-  right key
-  d key
-  gamepad right
+thing hero
+  looks like "hero.sprite"
+  animates itself
+  hitbox 10 by 15 at 3, 1
+  solid
+  falls
 
-control go-up
-  up key
-  w key
-  gamepad up
+thing coin
+  looks like "coin.sprite"
 
-control go-down
-  down key
-  s key
-  gamepad down
+thing grass
+  looks like #6fd463 box 16 by 16
+  solid
+  fixed
 
-stars starts at 0
+thing dirt
+  looks like #8a5a34 box 16 by 16
+  solid
+  fixed
 
-thing player
-  looks like gold box 10 by 10
-  starts at 155, 85
+# The level. Every letter is one block.
+map
+  "...................."
+  "...................."
+  "...................."
+  "..............c....."
+  ".............ggg...."
+  ".......c............"
+  "......ggg..........."
+  "..h..............c.."
+  "gggggggggggggggggggg"
+  "dddddddddddddddddddd"
+  "dddddddddddddddddddd"
+  "dddddddddddddddddddd"
+  "h" is hero
+  "c" is coin
+  "g" is grass
+  "d" is dirt
 
-thing star
-  looks like white circle 2
+when left key is held
+  move hero left 2
+when right key is held
+  move hero right 2
+when up key is pressed and hero is on ground
+  push hero up 6
 
-when go-left is held
-  move player left 2
-when go-right is held
-  move player right 2
-when go-up is held
-  move player up 2
-when go-down is held
-  move player down 2
-
-when every 1 second
-  make a star at random 10 to 310, random 10 to 170
-
-when player touches star
-  remove the star
-  add 1 to stars
-  log "got a star, now {stars}"
+when hero touches coin
+  remove the coin
+  add 1 to coins
+  play sound ding
+  burst sparkle on hero
 
 always
-  show text "Stars: {stars}" at 6, 12
+  keep hero on the screen
+  show big text "{coins} coins" at 8, 8
 `
+
+/** Everything a new game starts with. */
+export const starterFiles = () => ({
+  'game.mini': STARTER_GAME,
+  'hero.sprite': learnHero(),
+  'coin.sprite': stringifyAsset(starterSprite('coin')),
+})
 
 /** A new, empty game file. */
 export const NEW_FILE = `game

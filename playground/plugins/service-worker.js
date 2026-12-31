@@ -36,8 +36,10 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url)
   if (url.origin !== self.location.origin) return
   if (request.mode === 'navigate') {
-    // Every page of the Studio is index.html; the part after # picks the view.
-    event.respondWith(caches.match('./index.html', { cacheName: CACHE }).then((hit) => hit || fetch(request)))
+    // Every page of the Studio is the same file; the part after # picks the view.
+    // Saved as './', never as './index.html': many hosts, Cloudflare included, answer
+    // that address with a redirect, and a browser refuses a saved redirect as a page.
+    event.respondWith(caches.match('./', { cacheName: CACHE }).then((hit) => hit || fetch(request)))
     return
   }
   event.respondWith(caches.match(request, { cacheName: CACHE }).then((hit) => hit || fetch(request)))
@@ -51,7 +53,7 @@ export function serviceWorker() {
     name: 'minijs-service-worker',
     apply: 'build',
     generateBundle(_options, bundle) {
-      const files = ['./', './index.html', ...Object.keys(bundle).map((f) => `./${f}`)]
+      const files = ['./', ...Object.keys(bundle).filter((f) => f !== 'index.html').map((f) => `./${f}`)]
         // Old font formats (ttf, woff, svg fonts) are fallbacks no current browser loads.
         .filter((f, i, all) => all.indexOf(f) === i && !f.endsWith('.map') && !/\.(ttf|woff|eot)$/.test(f) && !/Phosphor-[^/]*\.svg$/.test(f))
         .sort()

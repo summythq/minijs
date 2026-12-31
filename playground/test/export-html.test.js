@@ -35,3 +35,12 @@ describe('HTML export', () => {
     expect(downloadName('***', 'zip')).toBe('game.zip')
   })
 })
+
+describe('the picture before Play', () => {
+  it('travels with the game and reaches the player', () => {
+    const cover = 'data:image/webp;base64,AAAA'
+    const html = exportHtml({ title: 'x', program: /** @type {any} */ ({}), images: {}, cover, playerSource: '' })
+    expect(html).toContain(`"cover":"${cover}"`)
+    expect(html).toContain('cover: data.cover')
+  })
+})

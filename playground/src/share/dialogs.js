@@ -17,7 +17,7 @@ import { readZip, stripCommonFolder, writeZip } from './zip.js'
 /** @import { Pack } from './pack.js' */
 
 /** Where share links point when the Studio isn't on a public web address (desktop app, file://). */
-export const PUBLIC_STUDIO_URL = 'https://minijs.ambytion.net/studio/'
+export const PUBLIC_STUDIO_URL = 'https://minijs.summyt.net/studio/'
 
 function studioBase() {
   const local = location.protocol === 'http:' || location.protocol === 'https:'
@@ -74,7 +74,7 @@ export async function openShareDialog({ fs, runPath, name }) {
   const code = await encodePack(pack)
   return openDialog({
     title: 'Share this game',
-    description: 'The whole game lives inside the link, so nothing is uploaded anywhere. It also works offline: paste the link or the code into minijs Studio.',
+    description: 'Send a link and they can play. The whole game is inside it, so a link uploads nothing.',
     width: '560px',
     render(body) {
       if (code.length > MAX_CODE) {
@@ -104,7 +104,7 @@ export async function openShareDialog({ fs, runPath, name }) {
       body.append(
         row('Play link', shareLink(code, 'play', studioBase()), 'Opens straight into the game.'),
         row('Remix link', shareLink(code, 'open', studioBase()), 'Opens the game with its code, ready to change.'),
-        row('Game code', code, 'For pasting into minijs Studio with no internet: Projects, then "Paste a game".'),
+        row('Game code', code, 'For pasting into minijs Studio with no internet: Bring one in, then "Paste a game".'),
       )
       const files = Object.keys(pack.files).length
       const size = code.length < 1000 ? `${code.length} characters` : `${(code.length / 1000).toFixed(1)}k characters`

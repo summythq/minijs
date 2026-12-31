@@ -1,7 +1,7 @@
 // Hash routes, so the Studio works from any folder and offline:
 //   #/                       projects
 //   #/p/<project>[/<file>]   edit a project, optionally open one file
-//   #/learn                  the tutorial
+//   #/learn[/<level>]        the tutorial
 //   #/play/<code>            play a shared game
 //   #/open/<code>            save a shared game as a project
 //   #/demo/<example>         play a showcase game full screen
@@ -10,7 +10,7 @@
  * @typedef {(
  *   | { view: 'home' }
  *   | { view: 'project'; project: string; file: string | null }
- *   | { view: 'learn' }
+ *   | { view: 'learn'; level?: string }
  *   | { view: 'play'; code: string }
  *   | { view: 'open'; code: string }
  *   | { view: 'demo'; example: string }
@@ -28,7 +28,7 @@ export function parseRoute(hash) {
       if (parts[1]) return { view: 'project', project: parts[1], file: parts.length > 2 ? parts.slice(2).join('/') : null }
       break
     case 'learn':
-      return { view: 'learn' }
+      return parts[1] ? { view: 'learn', level: parts[1] } : { view: 'learn' }
     case 'play':
       if (parts[1]) return { view: 'play', code: parts[1] }
       break
@@ -53,7 +53,7 @@ export function routeHash(route) {
     case 'project':
       return `#/p/${encodeURIComponent(route.project)}${route.file ? `/${route.file.split('/').map(encodeURIComponent).join('/')}` : ''}`
     case 'learn':
-      return '#/learn'
+      return route.level ? `#/learn/${encodeURIComponent(route.level)}` : '#/learn'
     case 'play':
       return `#/play/${route.code}`
     case 'open':

@@ -82,10 +82,10 @@ export function createStatesView(host, options) {
 
   /** @param {MachineDecl} m */
   function layout(m) {
-    const width = Math.max(scroller.clientWidth, NODE_W * 2 + 120)
+    const width = scroller.clientWidth || NODE_W * 2 + 120
     // Roomy when there is space, so the words on arrows can be read.
-    const perRow = Math.max(2, Math.floor((width - 32) / (NODE_W + 150)))
-    const gap = Math.max(64, Math.min(150, (width - 48 - perRow * NODE_W) / Math.max(1, perRow - 1)))
+    const perRow = Math.max(1, Math.floor((width - 48 + 150) / (NODE_W + 150)))
+    const gap = 150
     m.states.forEach((s, i) => {
       if (positions[s.name]) return
       positions[s.name] = { x: 24 + (i % perRow) * (NODE_W + gap), y: 24 + Math.floor(i / perRow) * (NODE_H + 84) }

@@ -1,10 +1,10 @@
-// The project workspace: files (or a lesson) on the left, the open file in the
+// The project workspace: files on the left, the open file in the
 // middle, the running game and its details on the right.
 
 import { compile } from '@minijs/lang'
-import { start } from '@minijs/runtime'
+import { isSprite, parseSprite, start } from '@minijs/runtime'
 import { IS_DESKTOP } from '../desktop/env.js'
-import { ProjectAssetLoader, usableSrc } from '../files/project-assets.js'
+import { ProjectAssetLoader, imageCandidates, usableSrc } from '../files/project-assets.js'
 import { basename, dirname, fileKind, isInside, join, nameProblem } from '../files/paths.js'
 import { freeName } from '../files/project.js'
 import { startPerf } from '../perf.js'
@@ -19,6 +19,7 @@ import { insertDeclaration, readProgram } from '../tools/machine-edit.js'
 import { createConsole } from '../ui/console.js'
 import { confirmAction } from '../ui/dialog.js'
 import { createFileTree } from '../ui/file-tree.js'
+import { createShelf, showMenu } from '../ui/shelf.js'
 import { toast } from '../ui/toast.js'
 
 /** @import { MiniError, Program } from '@minijs/lang' */
@@ -27,12 +28,6 @@ import { toast } from '../ui/toast.js'
 /** @import { ExamplesFs } from '../files/examples-fs.js' */
 /** @import { Editor } from '../editor.js' */
 /** @import { Tool, ToolContext, VisualKind } from '../tools/index.js' */
-
-/**
- * Something that wants to hear about every compile (the tutorial).
- * @typedef {object} CompileWatcher
- * @property {(result: { program: Program | null; errors: MiniError[]; text: string }) => void} onCompile
- */
 
 const COMPILE_DELAY_MS = 300
 const SAVE_DELAY_MS = 400
@@ -55,7 +50,6 @@ toggleFiles.addEventListener('click', () => {
   const expanded = filesPane.classList.toggle('is-expanded')
   toggleFiles.setAttribute('aria-expanded', String(expanded))
 })
-const lessonPane = $('lesson-pane')
 const editorBox = $('editor')
 const editorLoading = $('editor-loading')
 const preview = $('preview')
@@ -100,8 +94,6 @@ let pendingSave = null
 let saving = Promise.resolve()
 /** @type {string | null} */
 let previewUrl = null
-/** @type {CompileWatcher | null} */
-let watcher = null
 let mounted = false
 
 /** @type {Tool | null} */
@@ -150,80 +142,124 @@ const tree = createFileTree($('file-tree'), {
   onRename: async (path, name) => {
     await moveEntry(path, join(dirname(path), name))
   },
-  onDelete: async (path) => {
-    if (!fs) return
-    await flushSave()
-    // Keep the deleted files for a moment so "Undo" can put them back.
-    const target = fs
-    const doomed = entries.filter((e) => isInside(e.path, path))
-    /** @type {Array<[string, Blob]>} */
-    const saved = []
-    for (const e of doomed) if (e.kind === 'file') saved.push([e.path, await target.readBlob(e.path)])
-    const dirs = doomed.filter((e) => e.kind === 'dir').map((e) => e.path)
-    await target.remove(path)
-    const lostOpen = openPath !== null && isInside(openPath, path)
-    if (runPath !== null && isInside(runPath, path)) runPath = null
-    await refreshTree()
-    if (lostOpen) await openFirst()
-    toast(`Deleted ${basename(path)}.`, {
-      action: 'Undo',
-      seconds: 10,
-      onAction: async () => {
-        for (const d of dirs) await target.mkdir(d)
-        for (const [p, blob] of saved) {
-          if (fileKind(p) === 'mini' || fileKind(p) === 'text') await target.writeText(p, await blob.text())
-          else await target.writeBlob(p, blob)
-        }
-        if (fs === target) await refreshTree()
-      },
-    })
-  },
+  onDelete: removeEntry,
   onMove: async (from, toDir) => {
     await moveEntry(from, join(toDir, basename(from)))
   },
   onUpload: (files, dir) => upload(files, dir),
   onProblem: showFilesProblem,
-  thumbFor: (path) => {
-    if (!fs) return Promise.resolve(null)
-    const key = `${fs.id}/${path}`
-    let thumb = thumbs.get(key)
-    if (!thumb) {
-      thumb = fileThumb(path, fs)
-      thumbs.set(key, thumb)
-    }
-    return thumb
-  },
+  thumbFor,
 })
+
+const shelf = createShelf($('shelf'), {
+  onOpen: (path) => void openFile(path),
+  onNew: (kind) => void makeNew(kind),
+  onRename: async (path, name) => {
+    await moveEntry(path, join(dirname(path), name))
+  },
+  onCopy: copyEntry,
+  onDelete: removeEntry,
+  onUpload: (files) => upload(files, tree.targetDir()),
+  onProblem: showFilesProblem,
+  thumbFor,
+})
+
+/** @param {string} path */
+function thumbFor(path) {
+  if (!fs) return Promise.resolve(null)
+  const key = `${fs.id}/${path}`
+  let thumb = thumbs.get(key)
+  if (!thumb) {
+    thumb = fileThumb(path, fs)
+    thumbs.set(key, thumb)
+  }
+  return thumb
+}
+
+/** @param {string} path */
+async function removeEntry(path) {
+  if (!fs) return
+  await flushSave()
+  // Keep the deleted files for a moment so "Undo" can put them back.
+  const target = fs
+  const doomed = entries.filter((e) => isInside(e.path, path))
+  /** @type {Array<[string, Blob]>} */
+  const saved = []
+  for (const e of doomed) if (e.kind === 'file') saved.push([e.path, await target.readBlob(e.path)])
+  const dirs = doomed.filter((e) => e.kind === 'dir').map((e) => e.path)
+  await target.remove(path)
+  const lostOpen = openPath !== null && isInside(openPath, path)
+  if (runPath !== null && isInside(runPath, path)) runPath = null
+  await refreshTree()
+  if (lostOpen) await openFirst()
+  toast(`Deleted ${basename(path)}.`, {
+    action: 'Undo',
+    seconds: 10,
+    onAction: async () => {
+      for (const d of dirs) await target.mkdir(d)
+      for (const [p, blob] of saved) {
+        if (fileKind(p) === 'mini' || fileKind(p) === 'text') await target.writeText(p, await blob.text())
+        else await target.writeBlob(p, blob)
+      }
+      if (fs === target) await refreshTree()
+    },
+  })
+}
+
+/** @param {string} path */
+async function copyEntry(path) {
+  if (!fs) return
+  await flushSave()
+  const name = basename(path)
+  const dot = name.lastIndexOf('.')
+  const to = await freeName(fs, dirname(path), dot > 0 ? name.slice(0, dot) : name, dot > 0 ? name.slice(dot) : '')
+  if (fileKind(path) === 'mini' || fileKind(path) === 'text') await fs.writeText(to, await fs.readText(path))
+  else await fs.writeBlob(to, await fs.readBlob(path))
+  await refreshTree()
+  await openFile(to)
+}
+
+/** Pieces show what the game is made of. Folders show where each file is. */
+let showingFolders = loadSetting('folders') === '1'
+const foldersButton = /** @type {HTMLButtonElement} */ ($('show-folders'))
+function drawFilesView() {
+  $('shelf').hidden = showingFolders
+  $('file-tree').hidden = !showingFolders
+  $('new-folder').hidden = !showingFolders
+  $('refresh').hidden = !showingFolders
+  foldersButton.setAttribute('aria-pressed', String(showingFolders))
+}
+foldersButton.addEventListener('click', () => {
+  showingFolders = !showingFolders
+  saveSetting('folders', showingFolders ? '1' : '0')
+  drawFilesView()
+})
+drawFilesView()
 
 // ---------------------------------------------------------------------------
 // Mounting
 
 /**
  * Open a project in the workspace.
- * @param {{ project: ProjectFs; file?: string | null; lessonPanel?: HTMLElement | null; watch?: CompileWatcher | null }} options
+ * @param {{ project: ProjectFs; file?: string | null}} options
  */
-export async function mountWorkspace({ project, file = null, lessonPanel = null, watch = null }) {
+export async function mountWorkspace({ project, file = null }) {
   if (mounted && fs !== project) await unmountWorkspace()
   const sameProject = mounted && fs === project
   fs = project
-  watcher = watch
   mounted = true
   view.hidden = false
-  filesPane.hidden = lessonPanel !== null
-  lessonPane.hidden = lessonPanel === null
-  lessonPane.replaceChildren(...(lessonPanel ? [lessonPanel] : []))
   projectTitle.textContent = project.name
-  projectKind.textContent = lessonPanel
-    ? 'Your first game'
-    : project.type === 'examples'
-      ? 'Example game'
-      : project.type === 'disk'
-        ? 'Saved to your folder'
-        : 'Saves automatically'
+  projectKind.textContent = project.type === 'examples'
+    ? 'Example game'
+    : project.type === 'disk'
+      ? 'Saved to your folder'
+      : 'Saves automatically'
   document.title = `${project.name} | minijs Studio`
   await getEditor()
   if (!sameProject) {
     tree.resetFolds()
+    shelf.reset()
   }
   await refreshTree()
   const target = file && entries.some((e) => e.path === file && e.kind === 'file') ? file : await firstFile(project)
@@ -248,7 +284,6 @@ export async function unmountWorkspace() {
   fs = null
   openPath = null
   runPath = null
-  watcher = null
   mounted = false
   view.hidden = true
 }
@@ -267,19 +302,6 @@ export async function prepareWorkspaceUpdate() {
   } finally {
     view.inert = wasInert
   }
-}
-
-/**
- * Change the open file's whole text as if it was typed (saved, compiled, undoable).
- * @param {(text: string) => string} change
- */
-export async function changeOpenText(change) {
-  const e = await getEditor()
-  const next = change(e.getText())
-  e.replaceAll(next)
-  await flushSave()
-  window.clearTimeout(compileTimer)
-  await update()
 }
 
 // ---------------------------------------------------------------------------
@@ -303,7 +325,8 @@ function setSaveStatus(text, state = 'ok') {
 }
 
 function updateHeaders() {
-  fileName.textContent = openPath ?? 'No file open'
+  fileName.textContent = openPath ? basename(openPath).replace(/\.(mini|sprite|tileset|tilemap|particles|sound|music)$/, '') : 'Nothing open'
+  fileName.title = openPath ?? ''
   runName.textContent = 'Your game'
   viewSwitch.hidden = !(openPath && fileKind(openPath) === 'mini')
 }
@@ -370,10 +393,13 @@ function renderTree() {
     const examples = /** @type {ExamplesFs} */ (fs)
     for (const e of entries) if (e.kind === 'file' && examples.isEdited(e.path)) edited.add(e.path)
   }
-  tree.render({ entries, readOnly: fs.readOnly, openPath, runPath, edited })
-  for (const id of ['new-file', 'new-visual', 'new-folder', 'upload']) {
+  const files = { entries, readOnly: fs.readOnly, openPath, runPath, edited }
+  tree.render(files)
+  shelf.render(files)
+  for (const id of ['new-visual', 'new-folder']) {
     const b = /** @type {HTMLButtonElement} */ ($(id))
     b.disabled = fs.readOnly
+    if (id === 'new-visual') b.hidden = fs.readOnly
   }
 }
 
@@ -473,6 +499,20 @@ function toolContext(path) {
       const text = await fs.readText(runPath).catch(() => '')
       return text.split('\n').some((l) => l.trim() === line)
     },
+    gameText: async () => (runPath && fs ? fs.readText(runPath).catch(() => '') : ''),
+    changeGame: async (change, said) => {
+      if (!runPath || !fs) {
+        toast('Open or make a game file first.')
+        return
+      }
+      const before = await fs.readText(runPath)
+      const next = change(before)
+      if (next !== before) await fs.writeText(runPath, next)
+      await flushSave()
+      await update()
+      toast(said)
+    },
+    repaint: (sprite) => repaintInGame(path, sprite),
     runPath: () => runPath,
     gameThingNames: async () => {
       if (!runPath || !fs) return []
@@ -488,6 +528,21 @@ function toolContext(path) {
     },
     game: () => game,
   }
+}
+
+/**
+ * Put a drawing in the running game without starting it again.
+ * @param {string} path
+ * @param {import('@minijs/runtime/src/sprite.js').Sprite} sprite
+ * @returns {boolean}
+ */
+function repaintInGame(path, sprite) {
+  if (!game || !runPath) return false
+  let shown = false
+  for (const src of game.simulation.images.keys()) {
+    if (isSprite(src) && imageCandidates(runPath, src).includes(path) && game.repaintSprite(src, sprite)) shown = true
+  }
+  return shown
 }
 
 /**
@@ -516,6 +571,8 @@ function saveVisual(path, text) {
   toolReloadTimer = window.setTimeout(() => {
     void flushSave().then(async () => {
       if (!runPath || !fs) return
+      const sprite = isSprite(path) ? parseSprite(text) : null
+      if (sprite && repaintInGame(path, sprite)) return
       const source = await fs.readText(runPath).catch(() => '')
       // Tile sets are only named inside tile maps, so any game with a map may use one.
       const used = source.includes(basename(path)) || (path.endsWith('.tileset') && /^tilemap\b/m.test(source))
@@ -608,7 +665,7 @@ export async function openFile(path) {
       setSaveStatus('')
     }
     rememberOpenFile(fs, path)
-    replaceRoute({ view: lessonPane.hidden ? 'project' : 'learn', project: fs.id, file: path })
+    replaceRoute({ view: 'project', project: fs.id, file: path })
   } catch (error) {
     showFilesProblem(message(error))
   }
@@ -692,7 +749,9 @@ async function moveEntry(from, to) {
   const problem = nameProblem(basename(to))
   if (problem) throw new Error(problem)
   await flushSave()
+  const names = entries.some((e) => e.path === from && e.kind === 'file') && fileKind(from) !== 'mini' ? await readNames(from, to) : []
   await fs.rename(from, to)
+  for (const [path, text] of names) await fs.writeText(path, text)
   /** @param {string | null} p */
   const moved = (p) => (p !== null && isInside(p, from) ? to + p.slice(from.length) : p)
   const reopen = openPath !== null && visualKind(openPath) !== null && moved(openPath) !== openPath
@@ -704,7 +763,28 @@ async function moveEntry(from, to) {
   await refreshTree()
   updateHeaders()
   // An open editor holds the old name, so open it again under the new one.
-  if (reopen && openPath) await openFile(openPath)
+  if (openPath && (reopen || names.some(([path]) => path === openPath))) await openFile(openPath)
+  else if (names.some(([path]) => path === runPath)) void update()
+}
+
+/**
+ * Games and maps that name a file, with the name changed to where the file is going.
+ * @param {string} from
+ * @param {string} to
+ * @returns {Promise<Array<[string, string]>>}
+ */
+async function readNames(from, to) {
+  /** @type {Array<[string, string]>} */
+  const changed = []
+  if (!fs) return changed
+  for (const { path, kind } of entries) {
+    if (kind !== 'file' || (fileKind(path) !== 'mini' && !path.endsWith('.tilemap'))) continue
+    const old = usableSrc(path, from)
+    const text = await fs.readText(path)
+    const next = text.replaceAll(`"${old}"`, `"${usableSrc(path, to)}"`)
+    if (next !== text) changed.push([path, next])
+  }
+  return changed
 }
 
 /**
@@ -741,18 +821,23 @@ async function upload(files, dir) {
   if (added > 0 && files.some((f) => fileKind(f.name) === 'image' || fileKind(f.name) === 'audio')) void update()
 }
 
-$('new-file').addEventListener('click', async () => {
+async function newGameFile() {
   if (!fs) return
+  const path = await freeName(fs, tree.targetDir(), 'game', '.mini')
+  await fs.writeText(path, NEW_FILE)
+  await refreshTree()
+  await openFile(path)
+  if (showingFolders) tree.startRename(path)
+}
+
+/** @param {import('../ui/shelf.js').NewKind} kind */
+async function makeNew(kind) {
   try {
-    const path = await freeName(fs, tree.targetDir(), 'untitled', '.mini')
-    await fs.writeText(path, NEW_FILE)
-    await refreshTree()
-    await openFile(path)
-    tree.startRename(path)
+    await (kind === 'mini' ? newGameFile() : newVisual(kind))
   } catch (error) {
     showFilesProblem(message(error))
   }
-})
+}
 
 /**
  * @param {VisualKind} kind
@@ -776,64 +861,16 @@ async function newVisual(kind) {
   await fs.writeText(path, newFileText(kind, options))
   await refreshTree()
   await openFile(path)
-  tree.startRename(path)
+  if (showingFolders) tree.startRename(path)
 }
 
 const newVisualButton = /** @type {HTMLButtonElement} */ ($('new-visual'))
 newVisualButton.addEventListener('click', () => {
-  document.querySelector('.menu')?.remove()
-  const menu = document.createElement('div')
-  menu.className = 'menu visual-menu'
-  menu.setAttribute('role', 'menu')
-  menu.setAttribute('aria-label', 'Make something new')
-  const close = () => {
-    menu.remove()
-    document.removeEventListener('pointerdown', outside, true)
-    newVisualButton.setAttribute('aria-expanded', 'false')
-  }
-  const outside = (/** @type {Event} */ e) => {
-    if (!menu.contains(/** @type {Node} */ (e.target))) close()
-  }
-  for (const [kind, info] of Object.entries(VISUAL_KINDS)) {
-    const item = document.createElement('button')
-    item.type = 'button'
-    item.className = 'menu-item'
-    item.setAttribute('role', 'menuitem')
-    const glyph = document.createElement('i')
-    glyph.className = `ph ph-${info.icon}`
-    glyph.setAttribute('aria-hidden', 'true')
-    const words = document.createElement('span')
-    words.className = 'visual-menu-words'
-    const title = document.createElement('strong')
-    title.textContent = info.title
-    const blurb = document.createElement('small')
-    blurb.textContent = info.blurb
-    words.append(title, blurb)
-    item.append(glyph, words)
-    item.addEventListener('click', () => {
-      close()
-      newVisual(/** @type {VisualKind} */ (kind)).catch((error) => showFilesProblem(message(error)))
-    })
-    menu.append(item)
-  }
-  menu.addEventListener('keydown', (e) => {
-    const items = /** @type {HTMLElement[]} */ ([...menu.querySelectorAll('.menu-item')])
-    const at = items.indexOf(/** @type {HTMLElement} */ (document.activeElement))
-    if (e.key === 'Escape') {
-      close()
-      newVisualButton.focus()
-    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault()
-      items[(at + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus()
-    }
-  })
-  const rect = newVisualButton.getBoundingClientRect()
-  menu.style.top = `${rect.bottom + window.scrollY + 6}px`
-  menu.style.left = `${Math.max(12, rect.left + window.scrollX)}px`
-  document.body.append(menu)
-  newVisualButton.setAttribute('aria-expanded', 'true')
-  document.addEventListener('pointerdown', outside, true)
-  requestAnimationFrame(() => /** @type {HTMLElement} */ (menu.firstElementChild).focus())
+  showMenu(newVisualButton, 'Make something new', [
+    ...Object.entries(VISUAL_KINDS).map(([kind, info]) => ({ label: info.title, blurb: info.blurb, icon: info.icon, run: () => void makeNew(/** @type {VisualKind} */ (kind)) })),
+    { label: 'Another game', blurb: 'A second set of rules in this project', icon: 'game-controller', run: () => void makeNew('mini') },
+    { label: 'Add your own files', blurb: 'Pictures and sounds from your computer', icon: 'upload-simple', run: () => uploadInput.click() },
+  ])
 })
 
 $('new-folder').addEventListener('click', async () => {
@@ -848,7 +885,6 @@ $('new-folder').addEventListener('click', async () => {
   }
 })
 
-$('upload').addEventListener('click', () => uploadInput.click())
 uploadInput.addEventListener('change', async () => {
   const files = [...(uploadInput.files ?? [])]
   uploadInput.value = ''
@@ -950,7 +986,6 @@ export async function update() {
   compileProblems = errors
   if (path === openPath) editor?.setProblems(errors)
   showProblems()
-  watcher?.onCompile({ program, errors, text })
   if (program) await run(program, path)
   if (path === openPath) statesView?.refresh()
 }
@@ -970,6 +1005,7 @@ async function run(program, path) {
       keyTarget: canvas,
       touchButtons: consolePanel.touchButtons ? 'always' : 'auto',
       muted,
+      saveKey: `${fs.id}/${path}`,
     }).then((started) => {
       game = started
       game.on('error', (error) => {
@@ -979,6 +1015,7 @@ async function run(program, path) {
       })
       game.on('log', (text, tick) => consolePanel.log('log', text, tick))
       game.on('stop', () => consolePanel.log('info', 'Game stopped', game?.simulation.tickCount ?? null))
+      game.on('restart', () => consolePanel.log('info', 'Game started again', game?.simulation.tickCount ?? null))
       consolePanel.setGame(game)
       return started
     })
@@ -987,6 +1024,8 @@ async function run(program, path) {
   } else {
     const g = await starting
     g.options.assets = assets
+    g.simulation.storeSaved()
+    g.options.saveKey = `${fs.id}/${path}`
     await g.reload(program)
     consolePanel.log('info', lastRun === `${fs.id}/${path}` ? 'Restarted with your changes' : `Running ${path}`)
   }

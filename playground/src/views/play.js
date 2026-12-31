@@ -24,7 +24,7 @@ export async function mountPlay({ title, fs, main, remixLabel, onRemix, standalo
   view.innerHTML = `
     <main class="play-stage" tabindex="-1" aria-label="Game"><canvas tabindex="0" aria-label="Game screen"></canvas></main>
     <footer class="play-controls">
-      ${standalone ? '<span class="play-made"><i class="ph ph-sparkle" aria-hidden="true"></i>Made with minijs</span>' : '<a class="btn btn-ghost" href="#/"><i class="ph ph-arrow-left" aria-hidden="true"></i>Your projects</a>'}
+      ${standalone ? '<span class="play-made"><i class="ph ph-sparkle" aria-hidden="true"></i>Made with minijs</span>' : '<a class="btn btn-ghost" href="#/"><i class="ph ph-arrow-left" aria-hidden="true"></i>Your games</a>'}
       <h1 class="play-title"></h1>
       <div class="play-tools">
         ${standalone ? '' : '<button class="btn btn-ghost" type="button" data-remix><i class="ph ph-code" aria-hidden="true"></i><span></span></button>'}
@@ -62,7 +62,7 @@ export async function mountPlay({ title, fs, main, remixLabel, onRemix, standalo
     return
   }
   stageEl.style.setProperty('--game-aspect', `${program.game.width} / ${program.game.height}`)
-  game = await start(program, canvas, { assets: new ProjectAssetLoader(fs, main), keyTarget: window, touchButtons: 'auto' })
+  game = await start(program, canvas, { assets: new ProjectAssetLoader(fs, main), keyTarget: window, touchButtons: 'auto', saveKey: `${fs.id}/${main}` })
   canvas.focus()
 }
 

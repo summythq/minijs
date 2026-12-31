@@ -312,9 +312,7 @@ export function createFileTree(root, handlers) {
 
   /** @param {string} path */
   async function remove(path) {
-    const isDir = view.entries.some((e) => e.path === path && e.kind === 'dir')
-    const what = isDir ? `the folder "${basename(path)}" and everything in it` : `"${basename(path)}"`
-    if (!confirm(`Delete ${what}? This can't be undone.`)) return
+    // No question first: the message that follows has Undo.
     try {
       await handlers.onDelete(path)
     } catch (error) {

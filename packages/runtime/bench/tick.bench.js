@@ -1,6 +1,7 @@
 // Perf budget (docs/spec.md section 3.8): 2,000 moving things with a touch
 // rule and solids. Target: mean tick under 4 ms on a mid laptop.
 
+import { compile } from '@minijs/lang'
 import { bench, describe } from 'vitest'
 import { ManualInput } from '../src/input.js'
 import { Simulation } from '../src/simulation.js'
@@ -50,5 +51,50 @@ describe('tick', () => {
   const small = arena(200)
   bench('200 solid falling things + touch rule', () => {
     small.tick()
+  })
+})
+
+/** Rules that ask every thing on its own, chasing around walls, timed changes and light. */
+function crowd() {
+  const { program: p, errors } = compile(`game
+  size 640 by 360
+score starts at 0
+thing wall
+  looks like gray box 16 by 16
+  solid
+  fixed
+thing hero
+  looks like red box 12 by 12
+  starts at 320, 180
+thing bat
+  looks like red box 6 by 6
+  has health 3
+  round
+  glows 20
+when game starts
+  repeat 80 times
+    make wall at 16 * random 0 to 39, 16 * random 0 to 21
+  repeat 1000 times
+    make bat at random 0 to 640, random 0 to 360
+always
+  move bat toward hero 0.5 around walls
+  point bat at hero
+  if bat x is below 100 and bat health is above 1
+    subtract 0.001 from bat health
+  otherwise if distance from bat to hero is below 40
+    set bat scale to 2 over 1 second
+when bat health is below 1
+  add 1 to score
+`)
+  if (errors.length > 0) throw new Error(errors[0].message)
+  const s = new Simulation(/** @type {any} */ (p), new Map(), { input: new ManualInput() })
+  for (let i = 0; i < 60; i++) s.tick()
+  return s
+}
+
+describe('newer rules', () => {
+  const s = crowd()
+  bench('1,000 things that chase, aim and ask questions', () => {
+    s.tick()
   })
 })

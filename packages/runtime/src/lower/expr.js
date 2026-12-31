@@ -2,6 +2,10 @@
 import { miniError } from '@minijs/lang'
 import { TICKS_PER_SECOND } from '../config.js'
 import { stickIndex } from '../input.js'
+import { WORLD_NUMBERS } from '../effects.js'
+import { BUILT_IN, OWN, X, Y, VX, VY, readProp } from '../props.js'
+import { pointerX, pointerY } from './context.js'
+import { lowerPlace } from './place.js'
 /** @import { Catalog } from '../catalog.js' */
 /** @import { NumFn } from './context.js' */
 
@@ -22,7 +26,42 @@ export function lowerExpr(expr, catalog) {
     }
     case 'prop':
       if (expr.thing === 'tile' && !catalog.typeIds.has('tile')) return lowerHitTile(expr.prop)
-      return lowerProp(catalog.typeId(expr.thing), expr.prop)
+      return lowerProp(catalog.typeId(expr.thing), propCode(catalog, expr.thing, expr.prop))
+    case 'between': {
+      const from = lowerPlace(expr.from, catalog)
+      const to = lowerPlace(expr.to, catalog)
+      const angle = expr.what === 'angle'
+      // `distance from bat to nearest player`: nearest to the bat.
+      const self = [expr.from, expr.to].map((p) => (p.kind === 'thing' && !p.nearest ? catalog.typeId(p.thing) : -1))
+      return (c) => {
+        if (!from(c, self[1] < 0 ? -1 : c.resolve(self[1]))) return 0
+        const x = c.px
+        const y = c.py
+        if (!to(c, self[0] < 0 ? -1 : c.resolve(self[0]))) return 0
+        return angle ? (Math.atan2(y - c.py, c.px - x) * 180) / Math.PI : Math.hypot(c.px - x, c.py - y)
+      }
+    }
+    case 'camera':
+      return expr.axis === 'x' ? (c) => c.camera.x : (c) => c.camera.y
+    case 'world': {
+      const index = WORLD_NUMBERS.indexOf(expr.name)
+      return (c) => c.effects.readWorld(index)
+    }
+    case 'round': {
+      const value = lowerExpr(expr.value, catalog)
+      return (c) => Math.round(value(c))
+    }
+    case 'pick': {
+      const left = lowerExpr(expr.left, catalog)
+      const right = lowerExpr(expr.right, catalog)
+      if (expr.which === 'bigger') return (c) => Math.max(left(c), right(c))
+      if (expr.which === 'smaller') return (c) => Math.min(left(c), right(c))
+      return (c) => {
+        const a = left(c)
+        const b = right(c)
+        return b === 0 ? 0 : a - Math.floor(a / b) * b
+      }
+    }
     case 'stateTime': {
       const m = catalog.machineIndex(expr.thing)
       if (expr.thing === null) return (c) => c.machines.machines[m].gameTicks / TICKS_PER_SECOND
@@ -41,7 +80,7 @@ export function lowerExpr(expr, catalog) {
       return (c) => c.input.stick(i)
     }
     case 'mouse':
-      return expr.axis === 'x' ? (c) => c.input.mouseX + c.camera.x : (c) => c.input.mouseY + c.camera.y
+      return expr.axis === 'x' ? (c) => pointerX(c) : (c) => pointerY(c)
     case 'random': {
       const min = lowerExpr(expr.min, catalog)
       const max = lowerExpr(expr.max, catalog)
@@ -113,41 +152,50 @@ function lowerHitTile(prop) {
 }
 
 /**
- * @param {number} t
+ * @param {Catalog} catalog
+ * @param {string} thing
  * @param {InstanceProp} prop
+ * @returns {number}
+ */
+export function propCode(catalog, thing, prop) {
+  if (Object.hasOwn(BUILT_IN, prop)) return BUILT_IN[prop]
+  const type = catalog.typeOf(catalog.typeId(thing))
+  const own = type.numberIds.get(prop)
+  if (own === undefined) throw new Error(`Thing "${type.name}" has no number "${prop}"`)
+  return OWN + own
+}
+
+/**
+ * @param {number} t
+ * @param {number} code
  * @returns {NumFn}
  */
-function lowerProp(t, prop) {
-  switch (prop) {
-    case 'x':
+function lowerProp(t, code) {
+  switch (code) {
+    case X:
       return (c) => {
         const id = c.resolve(t)
         return id < 0 ? 0 : c.world.x[id]
       }
-    case 'y':
+    case Y:
       return (c) => {
         const id = c.resolve(t)
         return id < 0 ? 0 : c.world.y[id]
       }
-    case 'vx':
+    case VX:
       return (c) => {
         const id = c.resolve(t)
         return id < 0 ? 0 : c.world.vx[id]
       }
-    case 'vy':
+    case VY:
       return (c) => {
         const id = c.resolve(t)
         return id < 0 ? 0 : c.world.vy[id]
       }
-    case 'width':
+    default:
       return (c) => {
         const id = c.resolve(t)
-        return id < 0 ? 0 : c.world.w[id]
-      }
-    case 'height':
-      return (c) => {
-        const id = c.resolve(t)
-        return id < 0 ? 0 : c.world.h[id]
+        return id < 0 ? 0 : readProp(c.world, id, code)
       }
   }
 }

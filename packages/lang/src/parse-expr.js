@@ -3,14 +3,82 @@
 
 import { didYouMean } from './errors.js'
 import { KEY_NAMES, MAX_PADS, PAD_BUTTONS, isKeyName, isPadButton } from './keys.js'
-import { Cursor, expected, fail } from './cursor.js'
+import { Cursor, RESERVED, expected, fail } from './cursor.js'
 
-/** @import { Condition, Expr, InstanceProp, KeyChoice } from './ast.js' */
+/** @import { Condition, Expr, InstanceProp, KeyChoice, Place } from './ast.js' */
 /** @import { MouseButton, PadButton } from './keys.js' */
 /** @import { Token } from './lexer.js' */
 
 /** @type {ReadonlySet<string>} */
-export const PROP_WORDS = new Set(['x', 'y', 'vx', 'vy', 'width', 'height'])
+export const PROP_WORDS = new Set(['x', 'y', 'vx', 'vy', 'width', 'height', 'angle', 'scale', 'opacity'])
+
+/** Words that can come after a finished name or number, so they never start a new one. */
+const FOLLOW = new Set(
+  ('is to at by of on in and or not from over for with the a an toward away around seconds second volume pitch changes ' +
+    'touches lands bumps enters leaves left right up down').split(' '),
+)
+
+/**
+ * `x`, `angle`, ... or a number some thing in the file `has`.
+ * @param {Cursor} c
+ * @param {Token} t
+ */
+export function isPropWord(c, t) {
+  return t.kind === 'word' && (PROP_WORDS.has(t.text) || c.props.has(t.text))
+}
+
+/** True when the token could begin another name or number. @param {Token} t */
+export function startsValue(t) {
+  return t.kind === 'number' || (t.kind === 'word' && !FOLLOW.has(t.text))
+}
+
+/**
+ * A thing's name after an optional `the`. `the other coin` is the second of two that touch.
+ * @param {Cursor} c
+ * @param {string} [what]
+ * @returns {string}
+ */
+export function parseThingName(c, what = 'the name of a thing') {
+  c.acceptWord('the')
+  if (c.isWord('other') && startsValue(c.peek(1)) && !isPropWord(c, c.peek(1))) {
+    c.next()
+    return `other ${c.expectName(what).text}`
+  }
+  return c.expectName(what).text
+}
+
+/**
+ * Somewhere to aim: `mouse`, `player`, `the nearest enemy`, or `100, 50`.
+ * @param {Cursor} c
+ * @returns {Place}
+ */
+export function parsePlace(c) {
+  const start = c.pos
+  if (c.isWord('mouse') && !c.isWord('x', 1) && !c.isWord('y', 1)) {
+    c.next()
+    return { kind: 'mouse' }
+  }
+  if (c.peek().kind === 'word') {
+    const o = c.isWord('the') ? 1 : 0
+    const nearest = c.isWord('nearest', o) && startsValue(c.peek(o + 1)) && !isPropWord(c, c.peek(o + 1))
+    const name = c.peek(o + (nearest ? 1 : 0))
+    const after = c.peek(o + (nearest ? 2 : 1))
+    const plain = name.kind === 'word' && !RESERVED.has(name.text) && !(after.kind === 'op' || after.kind === 'comma' || isPropWord(c, after))
+    if (nearest || plain || c.isWord('other', o)) {
+      if (nearest) {
+        c.pos += o + 1
+        return { kind: 'thing', thing: c.expectName('the name of a thing').text, nearest: true }
+      }
+      const thing = parseThingName(c)
+      if (!isPropWord(c, c.peek())) return { kind: 'thing', thing, nearest: false }
+      c.pos = start
+    }
+  }
+  const x = parseExpr(c)
+  if (c.peek().kind !== 'comma') throw expected(c.peek(), 'a comma', 'Aim at a thing, at the mouse, or at a position like: 100, 50')
+  c.next()
+  return { kind: 'point', x, y: parseExpr(c) }
+}
 
 const KEY_LIST_HINT =
   'Keys are: left, right, up, down, space, enter, shift, escape, tab, backspace, delete, ctrl, alt, a to z, 0 to 9, or any.'
@@ -82,14 +150,58 @@ function parseFactor(c) {
     c.pos += 3
     return { kind: 'stateTime', thing: null, loc }
   }
-  const hasThe = c.acceptWord('the')
-  const name = c.expectName(hasThe ? 'the name of a thing' : 'a number')
+  if ((c.isWord('distance') || c.isWord('angle')) && c.isWord('from', 1)) {
+    // `subtract distance from score` also starts like this: only `from ... to ...` measures.
+    const start = c.pos
+    const what = /** @type {'distance' | 'angle'} */ (c.next().text)
+    c.next()
+    /** @type {Place | null} */
+    let from = null
+    try {
+      from = parsePlace(c)
+    } catch {
+      from = null
+    }
+    if (from !== null && c.acceptWord('to')) return { kind: 'between', what, from, to: parsePlace(c), loc }
+    c.pos = start
+  }
+  if ((c.isWord('bigger') || c.isWord('smaller')) && c.isWord('of', 1)) {
+    const which = /** @type {'bigger' | 'smaller'} */ (c.next().text)
+    c.next()
+    const left = parseExpr(c)
+    if (c.peek().kind !== 'comma') throw expected(c.peek(), 'a comma', `Write it like: ${which} of score, 10`)
+    c.next()
+    return { kind: 'pick', which, left, right: parseExpr(c), loc }
+  }
+  if (c.acceptWords('remainder', 'of')) {
+    const left = parseFactor(c)
+    if (c.peek().kind !== 'op' || c.peek().text !== '/') throw expected(c.peek(), '"/"', 'Write it like: remainder of score / 10')
+    c.next()
+    return { kind: 'pick', which: 'remainder', left, right: parseFactor(c), loc }
+  }
+  if (c.isWord('rounded') && startsValue(c.peek(1))) {
+    c.next()
+    return { kind: 'round', value: parseFactor(c), loc }
+  }
+  if (c.isWord('camera') && (c.isWord('x', 1) || c.isWord('y', 1))) {
+    c.next()
+    return { kind: 'camera', axis: /** @type {'x' | 'y'} */ (c.next().text), loc }
+  }
+  if (c.acceptWords('camera', 'zoom')) return { kind: 'world', name: 'zoom', loc }
+  if (c.acceptWords('game', 'speed')) return { kind: 'world', name: 'speed', loc }
+  if (c.acceptWords('game', 'darkness')) return { kind: 'world', name: 'darkness', loc }
+  const hasThe = c.isWord('the')
+  const name = { text: parseThingName(c, hasThe ? 'the name of a thing' : 'a number') }
   const after = c.peek()
   if (c.isWord('state') && c.isWord('time', 1)) {
     c.pos += 2
     return { kind: 'stateTime', thing: name.text, loc }
   }
-  if (after.kind === 'word' && PROP_WORDS.has(after.text)) {
+  if (after.kind === 'word' && !isPropWord(c, after) && !FOLLOW.has(after.text) && after.text.length > 3) {
+    const hint = didYouMean(after.text, [...c.props, ...PROP_WORDS].filter((p) => p.length > 3))
+    if (hint) throw fail('unknown-number', after.loc, `I don't know the number "${name.text} ${after.text}".`, hint)
+  }
+  if (isPropWord(c, after)) {
     c.next()
     return { kind: 'prop', thing: name.text, prop: /** @type {InstanceProp} */ (after.text), loc }
   }
@@ -136,6 +248,13 @@ function parseUnary(c) {
  */
 function parseAtom(c) {
   const loc = c.peek().loc
+  if (c.acceptWords('game', 'is', 'paused')) return { kind: 'paused', loc }
+  if (c.isWord('chance') && (startsValue(c.peek(1)) || c.isWord('of', 1))) {
+    c.next()
+    c.acceptWord('of')
+    return { kind: 'chance', percent: parseExpr(c), loc }
+  }
+  if (c.hasRooms && c.acceptWords('room', 'is')) return { kind: 'inRoom', room: c.expectName('the name of a room').text, loc }
   if (c.isWord('game') && c.isWord('is', 1) && c.isWord('in', 2)) {
     c.pos += 3
     c.acceptWord('the')
@@ -183,10 +302,10 @@ function parseAtom(c) {
     return { kind: 'controlHeld', name, loc }
   }
   if (c.peek(o).kind === 'word' && c.isWord('is', o + 1) && c.isWord('on', o + 2)) {
-    c.acceptWord('the')
-    const thing = c.expectName('the name of a thing').text
+    const thing = parseThingName(c)
     c.pos += 2 // is on
     c.acceptWord('the')
+    if (c.acceptWord('screen')) return { kind: 'onScreen', thing, loc }
     if (c.isWord('tile', 1)) {
       const tile = c.expectName('the name of a tile').text
       c.next()
@@ -206,14 +325,17 @@ function parseAtom(c) {
     c.acceptWord('the')
     const thing = c.expectName('the name of a thing').text
     c.pos += 2 // is touching
-    c.acceptWord('a')
-    c.acceptWord('an')
+    c.acceptWord('the')
+    if (!c.atEndAfter(1) && !FOLLOW.has(c.peek(1).text)) {
+      c.acceptWord('a')
+      c.acceptWord('an')
+    }
     if (c.acceptWord('any')) {
       c.expectWord('tile')
       return { kind: 'touchingTile', thing, tile: null, loc }
     }
     const tile = c.expectName('the name of a tile').text
-    c.expectWord('tile', 'Write it like: player is touching lava tile')
+    if (!c.acceptWord('tile')) return { kind: 'touchingThing', thing, other: tile, loc }
     return { kind: 'touchingTile', thing, tile, loc }
   }
   const left = parseExpr(c)
@@ -223,6 +345,19 @@ function parseAtom(c) {
   if (c.acceptWord('not')) op = 'isNot'
   else if (c.acceptWord('above')) op = 'above'
   else if (c.acceptWord('below')) op = 'below'
+  else if (c.acceptWords('at', 'least')) op = 'atLeast'
+  else if (c.acceptWords('at', 'most')) op = 'atMost'
+  else if (c.isWord('between') && startsValue(c.peek(1))) {
+    c.next()
+    const low = parseExpr(c)
+    c.expectWord('and', 'Write it like: score is between 3 and 8')
+    return {
+      kind: 'and',
+      left: { kind: 'compare', op: 'atLeast', left, right: low, loc },
+      right: { kind: 'compare', op: 'atMost', left, right: parseExpr(c), loc },
+      loc,
+    }
+  }
   else if (c.isWord('more') || c.isWord('greater') || c.isWord('bigger')) {
     c.next()
     c.expectWord('than')

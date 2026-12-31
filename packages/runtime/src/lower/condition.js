@@ -1,7 +1,8 @@
 /** @import { CompareOp, Condition } from '@minijs/lang' */
 /** @import { Catalog } from '../catalog.js' */
 import { keyIndex, mouseIndex, padIndex } from '../input.js'
-import { instanceUnderPointer } from './context.js'
+import { instanceUnderPointer, isUnderPointer } from './context.js'
+import { areTouching } from '../collide.js'
 /** @import { BoolFn, NumFn } from './context.js' */
 import { lowerExpr } from './expr.js'
 
@@ -31,7 +32,10 @@ export function lowerCondition(condition, catalog) {
     }
     case 'mouseOver': {
       const t = catalog.typeId(condition.thing)
-      return (c) => instanceUnderPointer(c, t) >= 0
+      return (c) => {
+        const id = c.bound[t]
+        return id === -1 ? instanceUnderPointer(c, t) >= 0 : id >= 0 && isUnderPointer(c, id)
+      }
     }
     case 'padHeld': {
       const i = padIndex(condition.pad, condition.button)
@@ -58,7 +62,7 @@ export function lowerCondition(condition, catalog) {
       const nameId = catalog.tileNameId(condition.tile, condition.loc)
       return (c) => {
         const id = c.resolve(t)
-        return id >= 0 && c.tiles.isStandingOn(c.world.x[id], c.world.y[id], c.world.w[id], c.world.h[id], nameId)
+        return id >= 0 && c.tiles.isStandingOn(c.world.x[id] + c.world.boxX[id], c.world.y[id] + c.world.boxY[id], c.world.boxW[id], c.world.boxH[id], nameId)
       }
     }
     case 'touchingTile': {
@@ -66,7 +70,7 @@ export function lowerCondition(condition, catalog) {
       const nameId = condition.tile === null ? -1 : catalog.tileNameId(condition.tile, condition.loc)
       return (c) => {
         const id = c.resolve(t)
-        return id >= 0 && c.tiles.isTouching(c.world.x[id], c.world.y[id], c.world.w[id], c.world.h[id], nameId)
+        return id >= 0 && c.tiles.isTouching(c.world.x[id] + c.world.boxX[id], c.world.y[id] + c.world.boxY[id], c.world.boxW[id], c.world.boxH[id], nameId)
       }
     }
     case 'tileAt': {
@@ -75,6 +79,43 @@ export function lowerCondition(condition, catalog) {
       const nameId = catalog.tileNameId(condition.tile, condition.loc)
       return (c) => c.tiles.nameIdAt(x(c), y(c)) === nameId
     }
+    case 'touchingThing': {
+      const t = catalog.typeId(condition.thing)
+      const other = catalog.typeId(condition.other)
+      const slot = condition.thing === condition.other ? other + catalog.types.length : other
+      return (c) => {
+        const id = c.resolve(t)
+        if (id < 0) return false
+        const world = c.world
+        // Already about one of them: ask only that one.
+        const bound = c.bound[slot]
+        if (bound !== -1) return bound >= 0 && areTouching(world, id, bound)
+        for (let i = 0; i < world.counts[other]; i++) {
+          const o = world.lists[other][i]
+          if (o === id || world.removing[o] === 1 || !areTouching(world, id, o)) continue
+          c.found[slot] = o
+          return true
+        }
+        return false
+      }
+    }
+    case 'onScreen': {
+      const t = catalog.typeId(condition.thing)
+      return (c) => {
+        const id = c.resolve(t)
+        return id >= 0 && !c.control.isOutside(id)
+      }
+    }
+    case 'chance': {
+      const percent = lowerExpr(condition.percent, catalog)
+      return (c) => c.random() * 100 < percent(c)
+    }
+    case 'inRoom': {
+      const room = catalog.roomId(condition.room)
+      return (c) => c.room === room
+    }
+    case 'paused':
+      return (c) => c.paused
     case 'and': {
       const left = lowerCondition(condition.left, catalog)
       const right = lowerCondition(condition.right, catalog)
@@ -108,5 +149,9 @@ function lowerCompare(op, left, right) {
       return (c) => left(c) > right(c)
     case 'below':
       return (c) => left(c) < right(c)
+    case 'atLeast':
+      return (c) => left(c) >= right(c)
+    case 'atMost':
+      return (c) => left(c) <= right(c)
   }
 }

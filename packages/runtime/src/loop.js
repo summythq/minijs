@@ -9,6 +9,7 @@ import { MAX_FRAME_MS, MAX_STEPS_PER_FRAME, TICK_MS } from './config.js'
  * @typedef {object} LoopHooks
  * @property {() => void} tick
  * @property {(alpha: number) => void} render
+ * @property {() => number} [speed] How fast time goes. 1 is normal.
  */
 
 /**
@@ -71,12 +72,14 @@ export class FixedLoop {
     if (this.last < 0) this.last = time
     const elapsed = Math.min(Math.max(0, time - this.last), MAX_FRAME_MS)
     this.last = time
-    this.accumulator += elapsed
+    const speed = this.hooks.speed?.() ?? 1
+    this.accumulator += elapsed * speed
+    const most = Math.ceil(MAX_STEPS_PER_FRAME * Math.max(1, speed))
 
     // Tolerance absorbs float drift so a frame landing exactly on a tick boundary still ticks.
     const threshold = TICK_MS - 1e-6
     let steps = 0
-    while (this.accumulator >= threshold && steps < MAX_STEPS_PER_FRAME) {
+    while (this.accumulator >= threshold && steps < most) {
       this.hooks.tick()
       this.accumulator = Math.max(0, this.accumulator - TICK_MS)
       steps++

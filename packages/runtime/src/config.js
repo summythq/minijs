@@ -35,6 +35,8 @@ export const PLACEHOLDER_COLOR = '#ff00ff'
 
 /** Text rendering, in internal pixels. */
 export const TEXT_FONT_PX = 10
+/** For `show big text` and buttons. */
+export const BIG_TEXT_FAMILY = "ui-rounded, 'SF Pro Rounded', 'Arial Rounded MT Bold', 'Nunito', system-ui, sans-serif"
 export const TEXT_FONT_FAMILY = 'monospace'
 
 /** Non-pixel-art rendering never uses more than this devicePixelRatio. */

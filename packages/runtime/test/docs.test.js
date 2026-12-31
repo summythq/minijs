@@ -7,7 +7,7 @@ import { compile } from '@minijs/lang'
 import { describe, expect, it } from 'vitest'
 
 const DOCS = join(import.meta.dirname, '../../../docs')
-const GUIDES = ['tilemaps.md', 'particles.md', 'sound.md', 'state-machines.md', 'recipes.md', 'README.md']
+const GUIDES = ['bigger-games.md', 'tilemaps.md', 'particles.md', 'sound.md', 'state-machines.md', 'recipes.md', 'README.md']
 
 /** @param {string} text */
 function samples(text) {

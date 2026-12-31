@@ -6,10 +6,10 @@ import { DEFAULT_GAME_SETTINGS } from './ast.js'
 import { PARTICLE_PRESETS, PARTICLE_SHAPES, SOUND_PRESETS, SOUND_WAVES } from './presets.js'
 import { Cursor, ParseError, RESERVED, expected, fail } from './cursor.js'
 import { didYouMean, miniError } from './errors.js'
-import { isMouseAhead, parseCondition, parseKeyName, parseMouseButton, parsePadButton } from './parse-expr.js'
+import { PROP_WORDS, isMouseAhead, parseCondition, parseExpr, parseKeyName, parseMouseButton, parsePadButton } from './parse-expr.js'
 import { parseAction, parseColorWords, parseLook, parseTrigger } from './parse-rule.js'
 
-/** @import { Action, AnimationDecl, ControlDecl, MachineDecl, MapDecl, MusicDecl, ParticlesDecl, GameSettings, InputSource, Look, Loc, Program, Rule, SoundDecl, StateDecl, ThingDecl, TilemapDecl, VarDecl } from './ast.js' */
+/** @import { Action, AnimationDecl, ControlDecl, MachineDecl, MapDecl, MusicDecl, ParticlesDecl, GameSettings, InputSource, Look, Loc, Program, RoomDecl, Rule, ThingExtras, Trigger, SoundDecl, StateDecl, ThingDecl, TilemapDecl, VarDecl } from './ast.js' */
 /** @import { MiniError } from './errors.js' */
 /** @import { Token } from './lexer.js' */
 
@@ -19,15 +19,19 @@ import { parseAction, parseColorWords, parseLook, parseTrigger } from './parse-r
  * @property {MiniError[]} errors
  */
 
-const TOP_WORDS = ['game', 'thing', 'control', 'map', 'tilemap', 'sound', 'music', 'particles', 'states', 'when', 'always']
+const TOP_WORDS = ['game', 'thing', 'control', 'map', 'tilemap', 'sound', 'music', 'particles', 'states', 'room', 'when', 'while', 'always']
 const TILEMAP_WORDS = ['at', 'hidden']
 const SOUND_WORDS = ['wave', 'pitch', 'attack', 'hold', 'fade', 'volume', 'wobble', 'steps', 'muffle', 'crunch', 'echo']
 const PARTICLE_WORDS = ['amount', 'rate', 'life', 'speed', 'direction', 'spread', 'gravity', 'drag', 'size', 'colors', 'color', 'shape', 'fade', 'glow', 'area']
 const STATE_WORDS = ['on', 'always', 'when', 'go']
 const DIRECTION_DEGREES = /** @type {Record<string, number>} */ ({ right: 0, up: 90, left: 180, down: 270 })
 const MAP_WORDS = ['tiles', 'at']
-const GAME_WORDS = ['size', 'pixel', 'background', 'gravity', 'touch', 'camera']
-const THING_WORDS = ['looks', 'animation', 'size', 'starts', 'solid', 'fixed', 'falls', 'camera']
+const GAME_WORDS = ['size', 'pixel', 'background', 'gravity', 'touch', 'camera', 'darkness']
+const THING_WORDS = [
+  'looks', 'animation', 'size', 'starts', 'solid', 'fixed', 'falls', 'camera', 'has', 'bounces', 'drag', 'top', 'round',
+  'hitbox', 'layer', 'scrolls', 'stays', 'repeats', 'glows', 'angle', 'scale', 'opacity', 'hidden', 'animates',
+]
+const ROOM_WORDS = ['background', 'gravity', 'darkness', 'camera', 'music', 'tilemap', 'map', 'when', 'while', 'always']
 
 /**
  * @param {Token[]} tokens
@@ -41,6 +45,7 @@ class Parser {
   /** @param {Token[]} tokens */
   constructor(tokens) {
     this.c = new Cursor(tokens)
+    Object.assign(this.c, lookAhead(tokens))
     /** @type {MiniError[]} */
     this.errors = []
     /** @type {GameSettings} */
@@ -65,6 +70,8 @@ class Parser {
     this.particles = []
     /** @type {MachineDecl[]} */
     this.machines = []
+    /** @type {RoomDecl[]} */
+    this.rooms = []
   }
 
   /** @returns {ParseResult} */
@@ -100,6 +107,7 @@ class Parser {
         music: this.music,
         particles: this.particles,
         machines: this.machines,
+        ...(this.rooms.length > 0 && { rooms: this.rooms }),
       },
       errors: this.errors,
     }
@@ -173,6 +181,10 @@ class Parser {
           return this.particlesBlock()
         case 'states':
           return this.statesBlock()
+        case 'room':
+          return this.roomBlock()
+        case 'while':
+          return this.ruleBlock()
       }
     }
     switch (t.text) {
@@ -194,7 +206,7 @@ class Parser {
       t.loc,
       `I don't know what "${t.text}" means here.`,
       didYouMean(t.text, TOP_WORDS) ??
-        'Lines at the left edge start with game, thing, control, map, tilemap, sound, music, particles, states, when, always, or a name followed by "starts at".',
+        'Lines at the left edge start with game, thing, control, map, tilemap, sound, music, particles, states, room, when, while, always, or a name followed by "starts at".',
     )
   }
 
@@ -241,19 +253,11 @@ class Parser {
       } else if (c.acceptWords('touch', 'buttons')) {
         game.touchButtons = true
       } else if (c.acceptWords('camera', 'stays', 'inside')) {
-        const x1 = c.expectNumber()
-        if (c.peek().kind !== 'comma') throw expected(c.peek(), 'a comma', 'Write it like: camera stays inside 0, 0 to 640, 360')
-        c.next()
-        const y1 = c.expectNumber()
-        c.expectWord('to', 'Write it like: camera stays inside 0, 0 to 640, 360')
-        const x2 = c.expectNumber()
-        if (c.peek().kind !== 'comma') throw expected(c.peek(), 'a comma', 'Write it like: camera stays inside 0, 0 to 640, 360')
-        c.next()
-        const y2 = c.expectNumber()
-        if (x2 <= x1 || y2 <= y1) {
-          throw fail('bad-number', t.loc, 'The second corner must be right of and below the first.', 'Write it like: camera stays inside 0, 0 to 640, 360')
-        }
-        game.cameraBounds = { x1, y1, x2, y2 }
+        game.cameraBounds = this.bounds(t.loc)
+      } else if (c.acceptWords('camera', 'follows', 'smoothly')) {
+        game.cameraSmooth = true
+      } else if (c.acceptWord('darkness')) {
+        game.darkness = this.percent()
       } else if (c.acceptWord('background')) {
         game.background = parseColorWords(c, 'a color')
       } else if (c.acceptWord('gravity')) {
@@ -267,6 +271,35 @@ class Parser {
         throw this.unknownLine(t, GAME_WORDS)
       }
     })
+  }
+
+  /**
+   * `0, 0 to 640, 360`, after `camera stays inside`.
+   * @param {Loc} loc
+   */
+  bounds(loc) {
+    const c = this.c
+    const example = 'Write it like: camera stays inside 0, 0 to 640, 360'
+    const x1 = c.expectNumber()
+    if (c.peek().kind !== 'comma') throw expected(c.peek(), 'a comma', example)
+    c.next()
+    const y1 = c.expectNumber()
+    c.expectWord('to', example)
+    const x2 = c.expectNumber()
+    if (c.peek().kind !== 'comma') throw expected(c.peek(), 'a comma', example)
+    c.next()
+    const y2 = c.expectNumber()
+    if (x2 <= x1 || y2 <= y1) throw fail('bad-number', loc, 'The second corner must be right of and below the first.', example)
+    return { x1, y1, x2, y2 }
+  }
+
+  /** `40, 100` @param {string} example @returns {[number, number]} */
+  pair(example) {
+    const c = this.c
+    const x = c.expectNumber()
+    if (c.peek().kind !== 'comma') throw expected(c.peek(), 'a comma', example)
+    c.next()
+    return [x, c.expectNumber()]
   }
 
   thingBlock() {
@@ -291,6 +324,8 @@ class Parser {
       cameraFollows: false,
       loc: word.loc,
     }
+    /** @type {ThingExtras} */
+    const extras = {}
     this.block(() => {
       const t = c.peek()
       if (c.acceptWords('looks', 'like')) {
@@ -317,8 +352,55 @@ class Parser {
         if (c.peek().kind !== 'comma') throw expected(c.peek(), 'a comma', 'Write a position like: starts at 40, 100')
         c.next()
         thing.starts.push({ x, y: c.expectNumber(), loc: t.loc })
+      } else if (c.acceptWords('solid', 'from', 'above')) {
+        thing.solid = true
+        extras.fromAbove = true
       } else if (c.acceptWord('solid')) {
         thing.solid = true
+      } else if (c.acceptWord('has')) {
+        this.ownNumber(name, extras)
+      } else if (c.acceptWord('bounces')) {
+        thing.solid = true
+        extras.bounce = c.atLineEnd() ? 1 : this.percent() / 100
+      } else if (c.acceptWord('drag')) {
+        extras.drag = this.percent() / 100
+      } else if (c.acceptWords('top', 'speed')) {
+        extras.topSpeed = c.expectPositive('a speed')
+      } else if (c.acceptWord('round')) {
+        extras.round = true
+      } else if (c.acceptWord('hitbox')) {
+        const w = c.expectPositive('a width')
+        c.expectWord('by')
+        const h = c.expectPositive('a height')
+        const [x, y] = c.acceptWord('at') ? this.pair('Write it like: hitbox 10 by 12 at 3, 4') : [null, null]
+        extras.hitbox = { w, h, x, y }
+      } else if (c.acceptWord('layer')) {
+        extras.layer = c.expectNumber()
+      } else if (c.acceptWord('scrolls')) {
+        extras.scroll = this.zeroOrMore() / 100
+      } else if (c.acceptWords('stays', 'on')) {
+        c.acceptWord('the')
+        c.expectWord('screen', 'Write it like: stays on the screen')
+        extras.scroll = 0
+      } else if (c.acceptWord('repeats')) {
+        const w = c.peek()
+        if (!c.isWord('across') && !c.isWord('down') && !c.isWord('everywhere')) throw expected(w, '"across", "down" or "everywhere"')
+        c.next()
+        extras.repeats = w.text === 'everywhere' ? 'both' : /** @type {'across' | 'down'} */ (w.text)
+      } else if (c.acceptWord('glows')) {
+        const radius = c.expectPositive('how far the light reaches')
+        extras.glow = { radius, color: c.acceptWord('in') ? parseColorWords(c, 'a color') : null }
+      } else if (c.acceptWord('angle')) {
+        extras.angle = c.expectNumber()
+      } else if (c.acceptWord('scale')) {
+        extras.scale = c.expectPositive('a size, like 2')
+      } else if (c.acceptWord('opacity')) {
+        extras.opacity = this.percent()
+      } else if (c.acceptWord('hidden')) {
+        extras.opacity = 0
+      } else if (c.acceptWord('animates')) {
+        c.expectWord('itself', 'Write it like: animates itself')
+        extras.animates = true
       } else if (c.acceptWord('fixed')) {
         thing.fixed = true
       } else if (c.acceptWord('falls')) {
@@ -341,7 +423,164 @@ class Parser {
     } else if (look !== null) {
       thing.look = look
     }
+    if (Object.keys(extras).length > 0) thing.extras = extras
     this.things.push(thing)
+  }
+
+  /**
+   * `health 3`, after `has` was consumed.
+   * @param {string} thing
+   * @param {ThingExtras} extras
+   */
+  ownNumber(thing, extras) {
+    const c = this.c
+    const at = c.peek()
+    if (at.kind === 'number') throw fail('expected', at.loc, 'I expected a name for the number first.', `Write it like: has health ${at.value}`)
+    if (at.kind === 'word' && PROP_WORDS.has(at.text)) {
+      throw fail('name-clash', at.loc, `Every thing already has "${at.text}".`, ['angle', 'scale', 'opacity'].includes(at.text) ? `To set where it starts, write: ${at.text} 1` : 'Pick another name.')
+    }
+    const name = this.declaredName('a name for the number', 'count')
+    const initial = c.expectNumber()
+    extras.numbers ??= []
+    if (extras.numbers.some((n) => n.name === name)) {
+      throw fail('duplicate-variable', at.loc, `"${thing}" already has a number called "${name}".`, 'Keep one of the two lines.')
+    }
+    extras.numbers.push({ name, initial, loc: at.loc })
+  }
+
+  roomBlock() {
+    const c = this.c
+    const word = c.next()
+    const name = this.declaredName('a name for the room', 'room')
+    c.expectEndOfLine()
+    /** @type {RoomDecl} */
+    const room = {
+      name, background: null, gravity: null, darkness: null, cameraBounds: null, music: null,
+      maps: [], tilemaps: [], starts: [], rules: [], loc: word.loc,
+    }
+    this.rooms.push(room)
+    if (c.peek().kind !== 'indent') return
+    c.next()
+    while (c.peek().kind !== 'dedent' && c.peek().kind !== 'eof') {
+      const t = c.peek()
+      if (t.kind === 'indent') {
+        this.unexpectedIndent()
+        continue
+      }
+      try {
+        if (c.isWord('map')) {
+          const before = this.maps.length
+          this.mapBlock()
+          room.maps.push(...this.maps.splice(before))
+          continue
+        }
+        if (c.isWord('when') || c.isWord('while') || c.isWord('always')) {
+          const before = this.rules.length
+          this.ruleBlock()
+          room.rules.push(...this.rules.splice(before))
+          continue
+        }
+        if (c.acceptWord('background')) room.background = parseColorWords(c, 'a color')
+        else if (c.acceptWord('gravity')) room.gravity = this.zeroOrMore()
+        else if (c.acceptWord('darkness')) room.darkness = this.percent()
+        else if (c.acceptWords('camera', 'stays', 'inside')) room.cameraBounds = this.bounds(t.loc)
+        else if (c.acceptWord('music')) room.music = c.expectName('the name of some music').text
+        else if (c.acceptWord('tilemap')) room.tilemaps.push(c.expectName('the name of a tilemap').text)
+        else if (t.kind === 'word' && c.isWord('starts', 1)) {
+          const thing = c.expectName('the name of a thing').text
+          c.next()
+          c.expectWord('at', `Write it like: ${thing} starts at 40, 100`)
+          const [x, y] = this.pair(`Write it like: ${thing} starts at 40, 100`)
+          room.starts.push({ thing, x, y, loc: t.loc })
+        } else if (t.kind === 'word' && ['thing', 'game', 'control', 'sound', 'particles', 'states', 'room'].includes(t.text)) {
+          throw fail('misplaced', t.loc, `"${t.text}" can't go inside a room.`, 'Move it to the left edge. Every room can use it from there.')
+        } else {
+          throw this.unknownLine(t, ROOM_WORDS)
+        }
+        c.expectEndOfLine()
+      } catch (e) {
+        this.record(e)
+        c.skipBlock()
+      }
+    }
+    if (c.peek().kind === 'dedent') c.next()
+  }
+
+  /**
+   * The indented actions after a line whose end was consumed. Blocks can hold blocks.
+   * @param {Action[]} into
+   * @returns {boolean} whether there was a block
+   */
+  actions(into) {
+    const c = this.c
+    if (c.peek().kind !== 'indent') return false
+    c.next()
+    while (c.peek().kind !== 'dedent' && c.peek().kind !== 'eof') {
+      if (c.peek().kind === 'indent') {
+        this.unexpectedIndent()
+        continue
+      }
+      const nests = c.isWord('if') || c.isWord('otherwise') || c.isWord('repeat') || c.isWord('for')
+      try {
+        if (nests) {
+          this.nestedAction(into)
+        } else {
+          const action = parseAction(c)
+          c.expectEndOfLine()
+          into.push(action)
+          if (action.kind === 'make' && c.peek().kind === 'indent') {
+            action.body = []
+            this.actions(action.body)
+          }
+        }
+      } catch (e) {
+        this.record(e)
+        if (nests) c.skipBlock()
+        else c.skipLine()
+      }
+    }
+    if (c.peek().kind === 'dedent') c.next()
+    return true
+  }
+
+  /** @param {Action[]} into */
+  nestedAction(into) {
+    const c = this.c
+    const word = c.next()
+    const loc = word.loc
+    /** @param {Action[]} body */
+    const body = (body) => {
+      c.expectEndOfLine()
+      // Reported, not thrown: the end of the line is already consumed.
+      if (!this.actions(body)) {
+        this.errors.push(miniError('expected', loc, 'I expected some actions under this line.', 'Put the actions on the next lines, indented.'))
+      }
+      return body
+    }
+    if (word.text === 'if') {
+      into.push({ kind: 'if', condition: parseCondition(c), body: body([]), loc })
+    } else if (word.text === 'otherwise') {
+      // `otherwise if` chains: hang it off the last `if` that has no otherwise yet.
+      let owner = into[into.length - 1]
+      while (owner?.kind === 'if' && owner.otherwise?.length === 1 && owner.otherwise[0].kind === 'if' && owner.elseIf) owner = owner.otherwise[0]
+      if (owner?.kind !== 'if' || owner.otherwise) {
+        throw fail('misplaced', loc, '"otherwise" needs an "if" right above it.', 'Line it up under the "if" it belongs to.')
+      }
+      if (c.acceptWord('if')) {
+        const condition = parseCondition(c)
+        Object.defineProperty(owner, 'elseIf', { value: true, enumerable: false })
+        owner.otherwise = [{ kind: 'if', condition, body: body([]), loc }]
+      } else {
+        owner.otherwise = body([])
+      }
+    } else if (word.text === 'repeat') {
+      const times = parseExpr(c)
+      if (!c.acceptWord('times')) c.expectWord('time', 'Write it like: repeat 5 times')
+      into.push({ kind: 'repeat', times, body: body([]), loc })
+    } else {
+      c.expectWord('each', 'Write it like: for each coin')
+      into.push({ kind: 'forEach', thing: c.expectName('the name of a thing').text, body: body([]), loc })
+    }
   }
 
   /**
@@ -680,10 +919,7 @@ class Parser {
     /** @param {Action[]} into */
     const actions = (into) => {
       c.expectEndOfLine()
-      const has = this.block(() => {
-        into.push(parseAction(c))
-      })
-      if (!has) throw fail('expected', word.loc, 'I expected some actions under this line.', 'Put the actions on the next lines, indented.')
+      if (!this.actions(into)) throw fail('expected', word.loc, 'I expected some actions under this line.', 'Put the actions on the next lines, indented.')
     }
     if (c.peek().kind !== 'indent') return state
     c.next()
@@ -766,8 +1002,12 @@ class Parser {
   ruleBlock() {
     const c = this.c
     const word = c.next()
-    const trigger = word.text === 'always' ? { kind: /** @type {const} */ ('always'), loc: word.loc } : parseTrigger(c)
-    if (c.isWord('or') && trigger.kind !== 'condition' && trigger.kind !== 'always') {
+    /** @type {Trigger} */
+    const trigger =
+      word.text === 'always' ? { kind: 'always', loc: word.loc }
+      : word.text === 'while' ? { kind: 'while', condition: parseCondition(c), loc: word.loc }
+      : parseTrigger(c)
+    if (c.isWord('or') && trigger.kind !== 'condition' && trigger.kind !== 'always' && trigger.kind !== 'while') {
       throw fail(
         'expected',
         c.peek().loc,
@@ -778,9 +1018,7 @@ class Parser {
     c.expectEndOfLine()
     /** @type {Rule} */
     const rule = { trigger, actions: [], loc: word.loc }
-    const hasBlock = this.block(() => {
-      rule.actions.push(parseAction(c))
-    })
+    const hasBlock = this.actions(rule.actions)
     if (!hasBlock) {
       // Reported, not thrown: the end of the line is already consumed, so recovery must not skip more.
       this.errors.push(
@@ -798,8 +1036,13 @@ class Parser {
     c.expectWord('starts')
     c.expectWord('at')
     const initial = c.expectNumber()
+    const saved = c.acceptWord('and')
+    if (saved) {
+      c.expectWord('is', 'Write it like: best starts at 0 and is saved')
+      c.expectWord('saved', 'Write it like: best starts at 0 and is saved')
+    }
     c.expectEndOfLine()
-    this.vars.push({ name, initial, loc: t.loc })
+    this.vars.push({ name, initial, ...(saved && { saved }), loc: t.loc })
   }
 
   /**
@@ -810,6 +1053,26 @@ class Parser {
     if (t.kind !== 'word') return expected(t, `a setting like "${words[0]}"`)
     return fail('unknown-word', t.loc, `I don't know what "${t.text}" means here.`, didYouMean(t.text, words))
   }
+}
+
+/**
+ * What has to be known before reading: the numbers things `has`, and whether there are rooms.
+ * @param {Token[]} tokens
+ * @returns {{ props: ReadonlySet<string>; hasRooms: boolean }}
+ */
+function lookAhead(tokens) {
+  /** @type {Set<string>} */
+  const props = new Set()
+  let hasRooms = false
+  for (let i = 0; i < tokens.length - 1; i++) {
+    const t = tokens[i]
+    const next = tokens[i + 1]
+    const before = i === 0 ? 'newline' : tokens[i - 1].kind
+    if (t.kind !== 'word' || next.kind !== 'word' || (before !== 'newline' && before !== 'indent' && before !== 'dedent')) continue
+    if (t.text === 'has') props.add(next.text)
+    if (t.text === 'room' && next.text !== 'starts') hasRooms = true
+  }
+  return { props, hasRooms }
 }
 
 /**

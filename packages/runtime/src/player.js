@@ -1,6 +1,7 @@
 // The standalone player: everything an exported game page needs and nothing
 // else (no compiler, no editor). Exported HTML files call MiniPlayer.mount().
 
+import { allRules } from '@minijs/lang'
 import { start } from './game.js'
 import { PLACEHOLDER_SIZE } from './config.js'
 
@@ -70,6 +71,39 @@ function el(tag, style, text) {
 }
 
 /**
+ * A game on the minijs site runs in a frame that can't store anything. The
+ * page around it keeps the game's saved numbers instead. Any other page
+ * doesn't answer, and the game starts without them.
+ * @returns {Promise<import('./saves.js').SaveStore | null>}
+ */
+async function framedSaves() {
+  if (window.parent === window) return null
+  try {
+    void window.localStorage
+    return null
+  } catch {
+    // Sandboxed: ask the page.
+  }
+  /** @type {Record<string, number>} */
+  let numbers = await new Promise((resolve) => {
+    const late = setTimeout(() => resolve({}), 400)
+    window.addEventListener('message', (e) => {
+      if (e.source !== window.parent || e.data?.minijs !== 'saved') return
+      clearTimeout(late)
+      resolve(Object.fromEntries(Object.entries(Object(e.data.numbers)).filter(([, n]) => Number.isFinite(n))))
+    })
+    window.parent.postMessage({ minijs: 'load' }, '*')
+  })
+  return {
+    load: () => numbers,
+    save: (next) => {
+      numbers = { ...next }
+      window.parent.postMessage({ minijs: 'save', numbers }, '*')
+    },
+  }
+}
+
+/**
  * A small button to turn the game's sound off and on. The M key does the same.
  * @param {import('./game.js').Game} game
  */
@@ -107,7 +141,7 @@ function soundToggle(game) {
   window.addEventListener('keydown', (e) => {
     if (e.key === 'm' || e.key === 'M') {
       // A game may use M itself, so this only runs for games that don't.
-      const usesM = game.simulation.program.rules.some((r) => r.trigger.kind === 'key' && r.trigger.key === 'm')
+      const usesM = allRules(game.simulation.program).some((r) => r.trigger.kind === 'key' && r.trigger.key === 'm')
       if (!usesM) flip()
     }
   })
@@ -118,9 +152,9 @@ function soundToggle(game) {
  * Fill `root` with the game: a canvas that fits the window, a "click to play"
  * card (browsers only send keys after a click), and a readable message if
  * something goes wrong.
- * @param {{ root: HTMLElement; program: Program; images: Record<string, string>; files?: Record<string, string>; title: string }} options
+ * @param {{ root: HTMLElement; program: Program; images: Record<string, string>; files?: Record<string, string>; title: string; cover?: string }} options `cover` is a picture of the game to show until somebody presses Play
  */
-export async function mount({ root, program, images, files = {}, title }) {
+export async function mount({ root, program, images, files = {}, title, cover }) {
   Object.assign(root.style, {
     position: 'fixed',
     inset: '0',
@@ -162,7 +196,9 @@ export async function mount({ root, program, images, files = {}, title }) {
     frame.append(box)
   }
 
+  const saves = await framedSaves()
   const game = await start(program, canvas, {
+    ...(saves ? { saves } : {}),
     assets: new DataUrlAssetLoader(images, files),
     keyTarget: window,
     touchButtons: 'auto',
@@ -179,7 +215,7 @@ export async function mount({ root, program, images, files = {}, title }) {
       game.loop.stop()
       game.input.releaseAll()
       game.audio?.suspend()
-    } else if (!game.simulation.stopped) {
+    } else if (!game.simulation.stopped || game.simulation.listening) {
       game.loop.start()
       game.audio?.resume()
     }
@@ -197,9 +233,13 @@ export async function mount({ root, program, images, files = {}, title }) {
     inset: '0',
     border: '0',
     padding: '0',
+    // Over the touch buttons, which mean nothing yet.
+    zIndex: '2',
     background: 'rgba(12, 12, 16, 0.25)',
     cursor: 'pointer',
   })
+  // Without a picture the game's own first screen shows through, which can have a Play button too.
+  if (cover?.startsWith('data:image/')) card.style.background = `#0c0c10 url("${cover}") center / contain no-repeat`
   card.setAttribute('aria-label', `Play ${title}`)
   const pill = el(
     'span',
@@ -208,15 +248,14 @@ export async function mount({ root, program, images, files = {}, title }) {
       left: '50%',
       bottom: '12%',
       transform: 'translateX(-50%)',
-      padding: '12px 22px',
-      borderRadius: '999px',
-      background: 'rgba(12, 12, 16, 0.78)',
-      border: '1px solid rgba(255, 255, 255, 0.18)',
-      color: '#f4f4f5',
-      font: '600 16px/1 system-ui, sans-serif',
+      padding: '15px 30px',
+      borderRadius: '12px',
+      background: '#ffd400',
+      color: '#17130a',
+      font: '800 20px/1 system-ui, sans-serif',
       whiteSpace: 'nowrap',
     },
-    'Click or tap to play',
+    'Play',
   )
   card.append(pill)
   frame.append(card)

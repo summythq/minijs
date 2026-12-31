@@ -87,7 +87,7 @@ export class Machine {
     state.leave(c)
     for (let i = 0; i < state.onLeave.length; i++) state.onLeave[i](c)
     if (this.text !== null) {
-      for (let i = state.firstSlot; i < state.endSlot; i++) this.text.slots[i].visible = false
+      this.text.hide(state.firstSlot, state.endSlot)
     }
   }
 }
@@ -121,7 +121,7 @@ export class MachineSet {
       machine.states = decl.states.map((s) => {
         const firstSlot = text.slots.length
         const enter = actionsOrNothing(s.enter, catalog, text)
-        const always = s.always.length > 0 ? lowerActions(s.always, catalog, text) : null
+        const always = s.always.length > 0 ? lowerActions(s.always, catalog, text, true) : null
         const endSlot = text.slots.length
         return {
           name: s.name,

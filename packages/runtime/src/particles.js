@@ -99,6 +99,8 @@ export class ParticleSystem {
   emitterX = new Float64Array(MAX_EMITTERS)
   emitterY = new Float64Array(MAX_EMITTERS)
   emitterCarry = new Float64Array(MAX_EMITTERS)
+  /** 1 when it goes on in the next room. */
+  emitterKeep = new Uint8Array(MAX_EMITTERS)
 
   seed = 0x9e3779b9
 
@@ -157,8 +159,9 @@ export class ParticleSystem {
    * @param {number} id instance, for `on a thing`
    * @param {number} x
    * @param {number} y
+   * @param {boolean} [keep]
    */
-  start(effectId, where, id, x, y) {
+  start(effectId, where, id, x, y, keep = false) {
     for (let i = 0; i < this.emitterCount; i++) {
       if (this.emitterEffect[i] !== effectId || this.emitterWhere[i] !== where) continue
       if (where === WHERE_THING ? this.emitterId[i] === id : where === WHERE_SCREEN) return
@@ -172,6 +175,7 @@ export class ParticleSystem {
     this.emitterX[i] = x
     this.emitterY[i] = y
     this.emitterCarry[i] = 0
+    this.emitterKeep[i] = keep ? 1 : 0
   }
 
   /**
@@ -202,6 +206,17 @@ export class ParticleSystem {
     this.emitterX[to] = this.emitterX[from]
     this.emitterY[to] = this.emitterY[from]
     this.emitterCarry[to] = this.emitterCarry[from]
+    this.emitterKeep[to] = this.emitterKeep[from]
+  }
+
+  /** What belongs to the room that closes. */
+  clearRoom() {
+    this.count = 0
+    this.next = 0
+    this.effect.fill(-1)
+    let write = 0
+    for (let read = 0; read < this.emitterCount; read++) if (this.emitterKeep[read] === 1) this.copyEmitter(read, write++)
+    this.emitterCount = write
   }
 
   /** Everything gone, for a restart. */
@@ -268,7 +283,7 @@ export class ParticleSystem {
    * @param {number} viewH
    * @param {number} alpha how far into the next tick we are drawing
    */
-  draw(renderer, camX, camY, viewW, viewH, alpha) {
+  draw(renderer, camX, camY, viewW, viewH, alpha, padX = 0, padY = 0) {
     if (this.count === 0) return
     for (let i = 0; i < MAX_PARTICLES; i++) {
       const effectId = this.effect[i]
@@ -281,7 +296,7 @@ export class ParticleSystem {
       const vy = this.vy[i]
       const x = this.x[i] + vx * DT * alpha - camX
       const y = this.y[i] + vy * DT * alpha - camY
-      if (x < -size || y < -size || x > viewW + size || y > viewH + size) continue
+      if (x < -size - padX || y < -size - padY || x > viewW + size + padX || y > viewH + size + padY) continue
       const color = e.ramp[Math.min(LUT_SIZE - 1, Math.floor(t * LUT_SIZE))]
       const opacity = e.settings.fade ? Math.min(1, (1 - t) * 2) : 1
       renderer.particle(x, y, size, color, opacity, e.shape, e.settings.glow, vx * 0.03, vy * 0.03)

@@ -39,6 +39,10 @@
  *   | 'duplicate-machine'
  *   | 'duplicate-state'
  *   | 'no-machine'
+ *   | 'unknown-number'
+ *   | 'unknown-room'
+ *   | 'duplicate-room'
+ *   | 'misplaced'
  * )} LangErrorCode
  */
 

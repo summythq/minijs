@@ -8,12 +8,14 @@
 import { allRules, didYouMean, miniError } from '@minijs/lang'
 import { PLACEHOLDER_SIZE } from './config.js'
 import { emptyGameData } from './game-data.js'
+import { isSprite } from './sprite.js'
 
 /**
  * @typedef {object} ResolvedLook
- * @property {'box' | 'circle' | 'image'} kind
+ * @property {'box' | 'circle' | 'image' | 'button'} kind
  * @property {string} color
  * @property {LoadedImage | null} image Set for image looks.
+ * @property {string} text What a button says.
  */
 
 /**
@@ -34,8 +36,29 @@ import { emptyGameData } from './game-data.js'
  * @property {boolean} solid
  * @property {boolean} fixed
  * @property {boolean} falls
+ * @property {{ run: number; jump: number; fall: number } | null} moves For `animates itself`: which animation goes with what. -1 is how it looks at rest.
  * @property {ResolvedAnimation[]} animations
  * @property {ReadonlyMap<string, number>} animationIds
+ * @property {ReadonlyMap<string, number>} numberIds Its own numbers, by name.
+ * @property {number[]} numbers What they start at.
+ * @property {boolean} fromAbove
+ * @property {number} bounce
+ * @property {number} drag
+ * @property {number} topSpeed 0 when there is none.
+ * @property {boolean} round
+ * @property {number} boxX Collision box, from the top-left.
+ * @property {number} boxY
+ * @property {number} boxW
+ * @property {number} boxH
+ * @property {number} layer
+ * @property {number} scroll
+ * @property {boolean} repeatsX
+ * @property {boolean} repeatsY
+ * @property {{ radius: number; color: string | null } | null} glow
+ * @property {number} angle
+ * @property {number} scale
+ * @property {number} opacity
+ * @property {boolean} button
  */
 
 /**
@@ -75,6 +98,8 @@ function lookSize(look, images) {
       return { w: look.w, h: look.h }
     case 'circle':
       return { w: look.r * 2, h: look.r * 2 }
+    case 'button':
+      return { w: Math.max(48, look.text.length * 7 + 22), h: 22 }
     case 'image': {
       const image = imageFor(images, look.src)
       return { w: image.width, h: image.height }
@@ -166,12 +191,23 @@ export class Catalog {
 
     let cameraType = -1
     program.things.forEach((decl, id) => {
-      const size = decl.size ?? lookSize(decl.look, images)
+      const base = decl.size ?? lookSize(decl.look, images)
+      const extras = decl.extras ?? {}
+      const scale = extras.scale ?? 1
+      const size = { w: base.w * scale, h: base.h * scale }
+      const button = decl.look.kind === 'button'
+      const hitbox = extras.hitbox
+      const boxW = (hitbox ? hitbox.w : base.w) * scale
+      const boxH = (hitbox ? hitbox.h : base.h) * scale
+      const numbers = extras.numbers ?? []
       const animations = decl.animations.map((a) => ({
         name: a.name,
         frames: a.frames.map((src) => imageFor(images, src)),
         fps: a.fps,
       }))
+      // A .sprite file brings its own. The ones written in the game come first.
+      const drawn = decl.look.kind === 'image' ? images.get(decl.look.src)?.animations : undefined
+      for (const a of drawn ?? []) if (!animations.some((own) => own.name === a.name)) animations.push(a)
       this.typeIds.set(decl.name, id)
       this.types.push({
         id,
@@ -185,10 +221,36 @@ export class Catalog {
         falls: decl.falls,
         animations,
         animationIds: new Map(animations.map((a, i) => [a.name, i])),
+        numberIds: new Map(numbers.map((n, i) => [n.name, i])),
+        numbers: numbers.map((n) => n.initial),
+        fromAbove: extras.fromAbove ?? false,
+        bounce: extras.bounce ?? 0,
+        drag: extras.drag ?? 0,
+        topSpeed: extras.topSpeed ?? 0,
+        round: extras.round ?? false,
+        // Without a place of its own, a hitbox sits in the middle, at the feet.
+        boxX: hitbox?.x != null ? hitbox.x * scale : (size.w - boxW) / 2,
+        boxY: hitbox?.y != null ? hitbox.y * scale : size.h - boxH,
+        boxW,
+        boxH,
+        layer: extras.layer ?? 0,
+        scroll: extras.scroll ?? (button ? 0 : 1),
+        repeatsX: extras.repeats === 'across' || extras.repeats === 'both',
+        repeatsY: extras.repeats === 'down' || extras.repeats === 'both',
+        glow: extras.glow ?? null,
+        angle: extras.angle ?? 0,
+        scale,
+        opacity: extras.opacity ?? 100,
+        moves: extras.animates ? movesOf(animations) : null,
+        button,
       })
       if (decl.cameraFollows && cameraType === -1) cameraType = id
     })
     this.cameraType = cameraType
+    this.numberCount = Math.max(0, ...this.types.map((t) => t.numbers.length))
+    /** Back to front: a lower layer first, then the order they are written in. @type {ThingType[]} */
+    this.drawOrder = [...this.types].sort((a, b) => a.layer - b.layer || a.id - b.id)
+    this.buttonTypes = this.types.filter((t) => t.button)
 
     const touchTypes = new Set()
     const leaveTypes = new Set()
@@ -212,12 +274,23 @@ export class Catalog {
 
   /**
    * @param {string} name
+   * `other coin` is the second of two coins that touch. It has its own place after all types.
    * @returns {number}
    */
   typeId(name) {
+    if (name.startsWith('other ')) return this.typeId(name.slice(6)) + this.types.length
     const id = this.typeIds.get(name)
     if (id === undefined) throw new ProgramShapeError(`Unknown thing "${name}"`)
     return id
+  }
+
+  /**
+   * The thing a name from typeId() is about.
+   * @param {number} typeId
+   * @returns {ThingType}
+   */
+  typeOf(typeId) {
+    return this.types[typeId % this.types.length]
   }
 
   /**
@@ -245,6 +318,16 @@ export class Catalog {
       )
     }
     return -2
+  }
+
+  /**
+   * @param {string} name
+   * @returns {number}
+   */
+  roomId(name) {
+    const id = (this.program.rooms ?? []).findIndex((r) => r.name === name)
+    if (id < 0) throw new ProgramShapeError(`Unknown room "${name}"`)
+    return id
   }
 
   /**
@@ -291,12 +374,21 @@ export class Catalog {
   /**
    * @param {number} typeId
    * @param {string} name
-   * @returns {number}
+   * @param {import('@minijs/lang').Loc} [loc]
+   * @returns {number} -1, how it looks at rest, for a name its .sprite file doesn't have
    */
-  animationId(typeId, name) {
-    const id = this.types[typeId].animationIds.get(name)
+  animationId(typeId, name, loc = { line: 1, col: 1 }) {
+    const id = this.typeOf(typeId).animationIds.get(name)
     if (id === undefined) {
-      throw new ProgramShapeError(`Thing "${this.types[typeId].name}" has no animation "${name}"`)
+      const { decl, animations } = this.typeOf(typeId)
+      const src = decl.look.kind === 'image' ? decl.look.src : ''
+      if (!isSprite(src)) throw new ProgramShapeError(`Thing "${decl.name}" has no animation "${name}"`)
+      // The names live in a file that changes on its own, so the game carries on without it.
+      const said = `"${src}" has no animation called "${name}".`
+      if (animations.length > 0 && !this.problems.some((p) => p.message === said)) {
+        this.problems.push(miniError('unknown-animation', loc, said, didYouMean(name, animations.map((a) => a.name)) ?? 'Open it in Studio to add one.'))
+      }
+      return -1
     }
     return id
   }
@@ -325,8 +417,24 @@ export class Catalog {
       kind: look.kind,
       color: look.kind === 'image' ? '' : look.color,
       image: look.kind === 'image' ? imageFor(this.images, look.src) : null,
+      text: look.kind === 'button' ? look.text : '',
     })
     this.lookIds.set(look, id)
     return id
   }
+}
+
+/** @param {ResolvedAnimation[]} animations */
+function movesOf(animations) {
+  /** @param {...string} names */
+  const first = (...names) => {
+    for (const name of names) {
+      const at = animations.findIndex((a) => a.name === name)
+      if (at >= 0) return at
+    }
+    return -1
+  }
+  const jump = first('jump', 'fly')
+  const fall = first('fall')
+  return { run: first('run', 'walk', 'move'), jump, fall: fall >= 0 ? fall : jump }
 }

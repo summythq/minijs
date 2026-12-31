@@ -25,6 +25,7 @@
     "screenshots": "npm run build && npm run games:export && node scripts/capture-screenshots.mjs"
   },
   "devDependencies": {
+    "marked": "^18.4.5",
     "vitest": "^3.2.0"
   },
   "engines": {

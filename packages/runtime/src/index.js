@@ -4,10 +4,13 @@ export { Input, ManualInput, BrowserInput, Buttons, keyIndex, mouseIndex, padInd
 export { ControlState } from './controls.js'
 export { createTouchButtons, hasTouchScreen } from './touch.js'
 export { MachineSet } from './machines.js'
+export { Effects, EASINGS } from './effects.js'
+export { BrowserSaves, MemorySaves } from './saves.js'
 export { ParticleSystem, MAX_PARTICLES, colorRamp } from './particles.js'
 export { NullAudio, RecordingAudio, WebAudioOutput } from './audio/output.js'
 export { SAMPLE_RATE, renderSound, renderSong, parseSong, encodeWav, noteFrequency, soundSeconds, stepSeconds } from './audio/synth.js'
 export { collectGameFiles, emptyGameData, loadGameData, parseParticles, parseSoundFile } from './game-data.js'
+export { MAX_ANIMATIONS, MAX_FRAMES, SPRITE_SIZES, isSprite, parseSprite, repaintSprite, spriteCanvas, spriteImage } from './sprite.js'
 export { TileWorld } from './tiles/tile-world.js'
 export {
   MAX_MAP_SIDE,

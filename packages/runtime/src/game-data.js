@@ -7,6 +7,8 @@
 /** @import { Tilemap, Tileset, TileAtlas } from './tiles/format.js' */
 /** @import { Song } from './audio/synth.js' */
 import { DEFAULT_PARTICLES, DEFAULT_SOUND, PARTICLE_PRESETS, SOUND_PRESETS, miniError } from '@minijs/lang'
+import { collectImageSources } from './assets.js'
+import { isSprite } from './sprite.js'
 import { parseSong } from './audio/synth.js'
 import { buildAtlas, parseTilemap, parseTileset } from './tiles/format.js'
 
@@ -276,6 +278,7 @@ export async function loadGameData(program, loader) {
 export async function collectGameFiles(program, readText) {
   /** @type {Map<string, boolean>} */
   const out = new Map()
+  for (const src of collectImageSources(program).keys()) if (isSprite(src)) out.set(src, false)
   for (const decl of program.tilemaps ?? []) {
     out.set(decl.src, false)
     const source = await readText(decl.src)

@@ -3,11 +3,46 @@
 
 /** @import { Catalog } from './catalog.js' */
 /** @import { RuleContext } from './lower/context.js' */
+import { EPSILON } from './config.js'
 import { touchesInclusive } from './physics.js'
 import { SpatialHash } from './spatial-hash.js'
 /** @import { World } from './world.js' */
 
 /** @typedef {(c: RuleContext, idA: number, idB: number) => void} PairHandler */
+
+/**
+ * Whether two things touch: their collision boxes, or circles inside them for `round` things.
+ * @param {World} world
+ * @param {number} a
+ * @param {number} b
+ * @returns {boolean}
+ */
+export function areTouching(world, a, b) {
+  const ax = world.x[a] + world.boxX[a]
+  const ay = world.y[a] + world.boxY[a]
+  const aw = world.boxW[a]
+  const ah = world.boxH[a]
+  const bx = world.x[b] + world.boxX[b]
+  const by = world.y[b] + world.boxY[b]
+  const bw = world.boxW[b]
+  const bh = world.boxH[b]
+  if (!touchesInclusive(ax, ay, aw, ah, bx, by, bw, bh)) return false
+  const types = world.catalog.types
+  const roundA = types[world.type[a]].round
+  const roundB = types[world.type[b]].round
+  if (!roundA && !roundB) return true
+  const acx = ax + aw / 2
+  const acy = ay + ah / 2
+  const bcx = bx + bw / 2
+  const bcy = by + bh / 2
+  // The closest point of a box, or the middle of a circle.
+  const px = roundB ? bcx : Math.max(bx, Math.min(acx, bx + bw))
+  const py = roundB ? bcy : Math.max(by, Math.min(acy, by + bh))
+  const qx = roundA ? acx : Math.max(ax, Math.min(bcx, ax + aw))
+  const qy = roundA ? acy : Math.max(ay, Math.min(bcy, ay + ah))
+  const reach = (roundA ? Math.min(aw, ah) / 2 : 0) + (roundB ? Math.min(bw, bh) / 2 : 0) + EPSILON
+  return (px - qx) ** 2 + (py - qy) ** 2 <= reach * reach
+}
 
 export class TouchIndex {
   hash = new SpatialHash()
@@ -33,7 +68,7 @@ export class TouchIndex {
       const count = world.counts[t]
       for (let i = 0; i < count; i++) {
         const id = list[i]
-        this.hash.insert(id, world.x[id], world.y[id], world.w[id], world.h[id])
+        this.hash.insert(id, world.x[id] + world.boxX[id], world.y[id] + world.boxY[id], world.boxW[id], world.boxH[id])
       }
     }
   }
@@ -59,16 +94,16 @@ export class TouchIndex {
     for (let i = 0; i < count; i++) {
       const outer = list[i]
       if (world.removing[outer] === 1) continue
-      const ox = world.x[outer]
-      const oy = world.y[outer]
-      const ow = world.w[outer]
-      const oh = world.h[outer]
+      const ox = world.x[outer] + world.boxX[outer]
+      const oy = world.y[outer] + world.boxY[outer]
+      const ow = world.boxW[outer]
+      const oh = world.boxH[outer]
       const n = hash.query(ox - 1, oy - 1, ow + 2, oh + 2)
       for (let k = 0; k < n; k++) {
         const inner = hash.results[k]
         if (inner === outer || world.type[inner] !== innerType || world.removing[inner] === 1) continue
         if (a === b && inner < outer) continue
-        if (!touchesInclusive(ox, oy, ow, oh, world.x[inner], world.y[inner], world.w[inner], world.h[inner])) continue
+        if (!areTouching(world, outer, inner)) continue
         if (swap) handler(c, inner, outer)
         else handler(c, outer, inner)
         if (world.removing[outer] === 1) break

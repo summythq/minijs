@@ -83,6 +83,10 @@ export class Cursor {
   constructor(tokens) {
     this.tokens = tokens
     this.pos = 0
+    /** Numbers that things in this file `has`, so `bat health` can be read. @type {ReadonlySet<string>} */
+    this.props = new Set()
+    /** Whether the file has rooms. */
+    this.hasRooms = false
   }
 
   /**

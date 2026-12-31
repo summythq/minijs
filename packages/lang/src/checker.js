@@ -2,8 +2,10 @@
 
 import { didYouMean, miniError } from './errors.js'
 
-/** @import { Action, Condition, Expr, Loc, Program, Trigger } from './ast.js' */
+/** @import { Action, Condition, Expr, Loc, Place, Program, Rule, Trigger } from './ast.js' */
 /** @import { MiniError } from './errors.js' */
+
+const BUILT_IN = new Set(['x', 'y', 'vx', 'vy', 'width', 'height', 'angle', 'scale', 'opacity'])
 
 /**
  * @param {Program} program
@@ -15,7 +17,13 @@ export function check(program) {
   /** @type {Map<string, string[]>} thing name -> its animation names */
   const things = new Map()
   /** @type {Set<string>} */
+  /** Things that look like a .sprite file. @type {Set<string>} */
+  const drawn = new Set()
   const vars = new Set()
+  /** @type {Map<string, string[]>} thing name -> the numbers every copy has */
+  const owned = new Map(program.things.map((t) => [t.name, (t.extras?.numbers ?? []).map((n) => n.name)]))
+  /** Things the rule being checked can call `the other ...`. @type {Set<string>} */
+  const others = new Set()
 
   for (const t of program.things) {
     if (things.has(t.name)) {
@@ -27,6 +35,8 @@ export function check(program) {
         t.name,
         t.animations.map((a) => a.name),
       )
+      // A .sprite file has names of its own, which only the running game can see.
+      if (t.look.kind === 'image' && /\.sprite$/i.test(t.look.src)) drawn.add(t.name)
     }
   }
   for (const v of program.vars) {
@@ -76,7 +86,7 @@ export function check(program) {
     }
   }
 
-  for (const map of program.maps ?? []) {
+  for (const map of [...(program.maps ?? []), ...(program.rooms ?? []).flatMap((r) => r.maps)]) {
     /** @type {Map<string, string>} */
     const letters = new Map()
     for (const entry of map.legend) {
@@ -210,6 +220,14 @@ export function check(program) {
    * @returns {boolean} whether the thing exists
    */
   function thing(name, loc) {
+    if (name.startsWith('other ')) {
+      const own = name.slice(6)
+      if (!thing(own, loc)) return false
+      if (!others.has(own)) {
+        errors.push(miniError('misplaced', loc, `I don't know which "other ${own}" you mean here.`, `It works in a rule like: when ${own} touches ${own}`))
+      }
+      return true
+    }
     if (things.has(name)) return true
     if (vars.has(name)) {
       errors.push(miniError('unknown-thing', loc, `"${name}" is a number, not a thing.`))
@@ -230,6 +248,43 @@ export function check(program) {
       )
     }
     return false
+  }
+
+  /**
+   * A number of a thing: a built-in one, or one it `has`.
+   * @param {string} name
+   * @param {string} prop
+   * @param {Loc} loc
+   */
+  function property(name, prop, loc) {
+    if (!thing(name, loc) || BUILT_IN.has(prop)) return
+    const base = name.replace('other ', '')
+    const numbers = owned.get(base) ?? []
+    if (numbers.includes(prop)) return
+    errors.push(
+      miniError('unknown-number', loc, `"${base}" has no number called "${prop}".`, didYouMean(prop, numbers) ?? `Add this line to its thing block: has ${prop} 3`),
+    )
+  }
+
+  /** @param {Place} place @param {Loc} loc */
+  function walkPlace(place, loc) {
+    if (place.kind === 'thing') thing(place.thing, loc)
+    else if (place.kind === 'point') {
+      walkExpr(place.x)
+      walkExpr(place.y)
+    }
+  }
+
+  const rooms = new Set()
+  for (const r of program.rooms ?? []) {
+    if (rooms.has(r.name)) errors.push(miniError('duplicate-room', r.loc, `There are two rooms called "${r.name}".`, 'Give each room its own name.'))
+    rooms.add(r.name)
+  }
+
+  /** @param {string} name @param {Loc} loc */
+  function room(name, loc) {
+    if (rooms.has(name)) return
+    errors.push(miniError('unknown-room', loc, `I don't know the room "${name}".`, didYouMean(name, rooms) ?? `Add a block like: room ${name}`))
   }
 
   /**
@@ -294,8 +349,15 @@ export function check(program) {
       case 'prop':
         // `tile x` and `tile y` mean the tile a rule just touched, unless a thing is called tile.
         if (e.thing === 'tile' && !things.has('tile') && (e.prop === 'x' || e.prop === 'y')) return
-        thing(e.thing, e.loc)
-        return
+        return property(e.thing, e.prop, e.loc)
+      case 'between':
+        walkPlace(e.from, e.loc)
+        return walkPlace(e.to, e.loc)
+      case 'round':
+        return walkExpr(e.value)
+      case 'pick':
+        walkExpr(e.left)
+        return walkExpr(e.right)
       case 'count':
         thing(e.thing, e.loc)
         return
@@ -343,6 +405,18 @@ export function check(program) {
         walkExpr(cond.x)
         walkExpr(cond.y)
         return
+      case 'touchingThing':
+        if (cond.other === cond.thing) others.add(cond.thing)
+        thing(cond.thing, cond.loc)
+        thing(cond.other, cond.loc)
+        return
+      case 'onScreen':
+        thing(cond.thing, cond.loc)
+        return
+      case 'chance':
+        return walkExpr(cond.percent)
+      case 'inRoom':
+        return room(cond.room, cond.loc)
       case 'and':
       case 'or':
         walkCondition(cond.left)
@@ -360,11 +434,23 @@ export function check(program) {
       case 'always':
         return
       case 'condition':
+      case 'while':
         return walkCondition(t.condition)
+      case 'changes':
+        walkExpr(t.value)
+        break
+      case 'lands':
+      case 'bumps':
+        thing(t.thing, t.loc)
+        break
+      case 'room':
+        if (t.room !== null) room(t.room, t.loc)
+        break
       case 'mouseClick':
         if (t.thing !== null) thing(t.thing, t.loc)
         break
       case 'touch':
+        if (t.a === t.b) others.add(t.a)
         thing(t.a, t.loc)
         thing(t.b, t.loc)
         break
@@ -398,7 +484,7 @@ export function check(program) {
         thing(a.thing, a.loc)
         return
       case 'setProp':
-        thing(a.thing, a.loc)
+        property(a.thing, a.prop, a.loc)
         return walkExpr(a.value)
       case 'setVar':
         variable(a.name, a.loc)
@@ -409,12 +495,81 @@ export function check(program) {
         return variable(a.name, a.loc)
       case 'make':
         thing(a.thing, a.loc)
-        walkExpr(a.x)
-        return walkExpr(a.y)
+        if (a.x) walkExpr(a.x)
+        if (a.y) walkExpr(a.y)
+        if (a.on) walkPlace(a.on, a.loc)
+        for (const inner of a.body ?? []) walkAction(inner)
+        return
+      case 'if':
+        walkCondition(a.condition)
+        for (const inner of a.body) walkAction(inner)
+        for (const inner of a.otherwise ?? []) walkAction(inner)
+        return
+      case 'repeat':
+        walkExpr(a.times)
+        for (const inner of a.body) walkAction(inner)
+        return
+      case 'forEach':
+        thing(a.thing, a.loc)
+        for (const inner of a.body) walkAction(inner)
+        return
+      case 'wait':
+        return walkExpr(a.seconds)
+      case 'addProp':
+        property(a.thing, a.prop, a.loc)
+        return walkExpr(a.amount)
+      case 'setOver':
+        if (a.thing === null) variable(a.prop, a.loc)
+        else property(a.thing, a.prop, a.loc)
+        walkExpr(a.value)
+        return walkExpr(a.over.seconds)
+      case 'aim':
+        thing(a.thing, a.loc)
+        walkPlace(a.place, a.loc)
+        return walkExpr(a.amount)
+      case 'forward':
+      case 'turn':
+      case 'squash':
+        thing(a.thing, a.loc)
+        return walkExpr(a.amount)
+      case 'pointAt':
+        thing(a.thing, a.loc)
+        return walkPlace(a.place, a.loc)
+      case 'turnAround':
+      case 'face':
+      case 'edges':
+        thing(a.thing, a.loc)
+        return
+      case 'glide':
+        thing(a.thing, a.loc)
+        walkPlace(a.place, a.loc)
+        return walkExpr(a.over.seconds)
+      case 'shake':
+        walkExpr(a.amount)
+        if (a.seconds) walkExpr(a.seconds)
+        return
+      case 'flash':
+        if (a.thing !== null) thing(a.thing, a.loc)
+        if (a.seconds) walkExpr(a.seconds)
+        return
+      case 'setWorld':
+        walkExpr(a.value)
+        if (a.over) walkExpr(a.over.seconds)
+        return
+      case 'pause':
+        if (a.seconds) walkExpr(a.seconds)
+        return
+      case 'hideText':
+        if (a.thing !== null) thing(a.thing, a.loc)
+        return
+      case 'goToRoom':
+        if (a.room !== null) return room(a.room, a.loc)
+        if (rooms.size === 0) errors.push(miniError('unknown-room', a.loc, "This game doesn't have any rooms yet.", 'Add a block like: room cave'))
+        return
       case 'playAnimation': {
         if (!thing(a.thing, a.loc)) return
-        const names = /** @type {string[]} */ (things.get(a.thing))
-        if (!names.includes(a.animation)) {
+        const names = /** @type {string[]} */ (things.get(a.thing.replace('other ', '')))
+        if (!names.includes(a.animation) && !drawn.has(a.thing.replace('other ', ''))) {
           errors.push(
             miniError(
               'unknown-animation',
@@ -475,6 +630,8 @@ export function check(program) {
           walkExpr(a.at.x)
           walkExpr(a.at.y)
         }
+        if (a.on) thing(a.on, a.loc)
+        if (a.seconds) walkExpr(a.seconds)
         return
     }
   }
@@ -483,9 +640,20 @@ export function check(program) {
     for (const entry of map.legend) thing(entry.thing, entry.loc)
   }
 
-  for (const rule of program.rules) {
+  /** @param {Rule} rule */
+  function walkRule(rule) {
+    others.clear()
     walkTrigger(rule.trigger)
     for (const action of rule.actions) walkAction(action)
+  }
+  for (const rule of program.rules) walkRule(rule)
+
+  for (const r of program.rooms ?? []) {
+    for (const s of r.starts) thing(s.thing, s.loc)
+    for (const map of r.maps) for (const entry of map.legend) thing(entry.thing, entry.loc)
+    for (const name of r.tilemaps) asset(name, tilemaps, 'unknown-tilemap', 'tilemap', `tilemap ${name} "${name}.tilemap"`, r.loc)
+    if (r.music !== null) asset(r.music, musics, 'unknown-music', 'music', `music ${r.music} "${r.music}.music"`, r.loc)
+    for (const rule of r.rules) walkRule(rule)
   }
 
   for (const m of program.machines ?? []) {
@@ -498,8 +666,7 @@ export function check(program) {
     for (const s of m.states) {
       for (const a of [...s.enter, ...s.leave, ...s.always]) walkAction(a)
       for (const r of s.rules) {
-        walkTrigger(r.trigger)
-        for (const a of r.actions) walkAction(a)
+        walkRule(r)
       }
       for (const t of s.transitions) {
         target(t.to, t.loc)

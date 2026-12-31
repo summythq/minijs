@@ -82,6 +82,58 @@ export class World {
   anim
   /** @type {Int32Array} */
   animTicks
+  /** Degrees, counterclockwise. 0 is as drawn, and faces right. @type {Float64Array} */
+  angle
+  /** @type {Float64Array} */
+  prevAngle
+  /** @type {Float64Array} */
+  scale
+  /** 0 to 100. @type {Float64Array} */
+  opacity
+  /** Collision box, from the top-left of the thing. @type {Float64Array} */
+  boxX
+  /** @type {Float64Array} */
+  boxY
+  /** @type {Float64Array} */
+  boxW
+  /** @type {Float64Array} */
+  boxH
+  /** How flat it looks right now, in percent. Below 0 is stretched. @type {Float64Array} */
+  squash
+  /** @type {Float64Array} */
+  squashV
+  /** The fixed thing it stands on, or -1. @type {Int32Array} */
+  ground
+  /** Ticks of flash left. @type {Int32Array} */
+  flash
+  /** @type {Int32Array} */
+  flashColor
+  /** A new number for every thing ever made, so a reused slot is never mistaken for the old thing. @type {Int32Array} */
+  serial
+  /** 1 when it faces left. @type {Uint8Array} */
+  flip
+  /** 1 while a rule's `play` is in charge of a thing that animates itself. @type {Uint8Array} */
+  animHeld
+  /** @type {Uint8Array} */
+  wasGround
+  /** 1 on the tick it came down on something. @type {Uint8Array} */
+  landed
+  /** What it is pressed against: 1 left, 2 right, 4 above. @type {Uint8Array} */
+  hits
+  /** @type {Uint8Array} */
+  wasHits
+  /** Asked for this tick: 1 keep on the screen, 2 wrap around. @type {Uint8Array} */
+  edge
+  /** 1 when it stays while rooms change. @type {Uint8Array} */
+  keep
+  /** Numbers from `has`: `numberCount` in a row for each thing. @type {Float64Array} */
+  numbers
+  /** @type {number} */
+  numberCount
+  nextSerial = 1
+  /** Made this tick and already usable by the rule that made them. @type {number[]} */
+  arriving = []
+
   /** @type {Uint8Array} */
   alive
   /** @type {Uint8Array} */
@@ -153,9 +205,33 @@ export class World {
     this.state = new Int32Array(capacity).fill(-1)
     this.stateTicks = new Int32Array(capacity)
     this.placedBy = new Uint8Array(capacity)
+    this.angle = new Float64Array(capacity)
+    this.prevAngle = new Float64Array(capacity)
+    this.scale = new Float64Array(capacity)
+    this.opacity = new Float64Array(capacity)
+    this.boxX = new Float64Array(capacity)
+    this.boxY = new Float64Array(capacity)
+    this.boxW = new Float64Array(capacity)
+    this.boxH = new Float64Array(capacity)
+    this.squash = new Float64Array(capacity)
+    this.squashV = new Float64Array(capacity)
+    this.ground = new Int32Array(capacity)
+    this.flash = new Int32Array(capacity)
+    this.flashColor = new Int32Array(capacity)
+    this.serial = new Int32Array(capacity)
+    this.flip = new Uint8Array(capacity)
+    this.animHeld = new Uint8Array(capacity)
+    this.wasGround = new Uint8Array(capacity)
+    this.landed = new Uint8Array(capacity)
+    this.hits = new Uint8Array(capacity)
+    this.wasHits = new Uint8Array(capacity)
+    this.edge = new Uint8Array(capacity)
+    this.keep = new Uint8Array(capacity)
+    this.numberCount = catalog.numberCount
+    this.numbers = new Float64Array(capacity * this.numberCount)
     this.freeIds = new Int32Array(capacity)
     this.spawned = new Int32Array(64)
-    this.spawnQueue = new Float64Array(64 * 3)
+    this.spawnQueue = new Float64Array(64 * 4)
     this.removeQueue = new Int32Array(64)
     this.lists = catalog.types.map(() => new Int32Array(16))
     this.counts = new Int32Array(catalog.typeCount)
@@ -170,6 +246,32 @@ export class World {
    * @returns {number}
    */
   spawn(typeId, x, y) {
+    const id = this.create(typeId, x, y)
+    if (id >= 0) this.list(id)
+    return id
+  }
+
+  /**
+   * Like spawn, but rules, physics and drawing only see it after the next flush().
+   * @param {number} typeId
+   * @param {number} x
+   * @param {number} y
+   * @returns {number}
+   */
+  spawnSoon(typeId, x, y) {
+    const id = this.create(typeId, x, y)
+    if (id >= 0) this.arriving.push(id)
+    return id
+  }
+
+  /**
+   * @param {number} typeId
+   * @param {number} x
+   * @param {number} y
+   * @returns {number}
+   * @private
+   */
+  create(typeId, x, y) {
     if (this.liveCount >= MAX_INSTANCES) return -1
     const id = this.allocateId()
     const t = this.catalog.types[typeId]
@@ -195,8 +297,38 @@ export class World {
     this.state[id] = -1
     this.stateTicks[id] = 0
     this.placedBy[id] = 0
+    this.angle[id] = t.angle
+    this.prevAngle[id] = t.angle
+    this.scale[id] = t.scale
+    this.opacity[id] = t.opacity
+    this.boxX[id] = t.boxX
+    this.boxY[id] = t.boxY
+    this.boxW[id] = t.boxW
+    this.boxH[id] = t.boxH
+    this.squash[id] = 0
+    this.squashV[id] = 0
+    this.ground[id] = -1
+    this.flash[id] = 0
+    this.serial[id] = this.nextSerial++
+    this.flip[id] = 0
+    this.animHeld[id] = 0
+    // Counts as already standing, so things that start on the ground don't land on it.
+    this.wasGround[id] = 2
+    this.onGround[id] = 0
+    this.landed[id] = 0
+    this.hits[id] = 0
+    this.wasHits[id] = 0
+    this.edge[id] = 0
+    this.keep[id] = 0
+    const first = id * this.numberCount
+    for (let i = 0; i < t.numbers.length; i++) this.numbers[first + i] = t.numbers[i]
     this.liveCount++
+    return id
+  }
 
+  /** @param {number} id @private */
+  list(id) {
+    const typeId = this.type[id]
     let list = this.lists[typeId]
     const count = this.counts[typeId]
     if (count === list.length) {
@@ -205,22 +337,49 @@ export class World {
     }
     list[count] = id
     this.counts[typeId] = count + 1
-    return id
+  }
+
+  /**
+   * Make a thing bigger or smaller where it is: around its middle, with its feet kept on the ground.
+   * @param {number} id
+   * @param {number} scale 1 is its normal size.
+   */
+  resize(id, scale) {
+    if (this.scale[id] === scale) return
+    const t = this.catalog.types[this.type[id]]
+    const k = scale / t.scale
+    const w = t.width * k
+    const h = t.height * k
+    const dx = (this.w[id] - w) / 2
+    const dy = t.falls ? this.h[id] - h : (this.h[id] - h) / 2
+    this.x[id] += dx
+    this.prevX[id] += dx
+    this.y[id] += dy
+    this.prevY[id] += dy
+    this.w[id] = w
+    this.h[id] = h
+    this.scale[id] = scale
+    this.boxX[id] = t.boxX * k
+    this.boxY[id] = t.boxY * k
+    this.boxW[id] = t.boxW * k
+    this.boxH[id] = t.boxH * k
   }
 
   /**
    * @param {number} typeId
    * @param {number} x
    * @param {number} y
+   * @param {boolean} [keep] Stays while rooms change.
    */
-  queueSpawn(typeId, x, y) {
-    if (this.spawnQueueCount * 3 === this.spawnQueue.length) {
+  queueSpawn(typeId, x, y, keep = false) {
+    if (this.spawnQueueCount * 4 === this.spawnQueue.length) {
       this.spawnQueue = growF64(this.spawnQueue, this.spawnQueue.length * 2)
     }
-    const at = this.spawnQueueCount * 3
+    const at = this.spawnQueueCount * 4
     this.spawnQueue[at] = typeId
     this.spawnQueue[at + 1] = x
     this.spawnQueue[at + 2] = y
+    this.spawnQueue[at + 3] = keep ? 1 : 0
     this.spawnQueueCount++
   }
 
@@ -240,6 +399,14 @@ export class World {
    * @returns {boolean}
    */
   flush() {
+    this.spawnedCount = 0
+    if (this.arriving.length > 0) {
+      for (const id of this.arriving) {
+        this.list(id)
+        this.addSpawned(id)
+      }
+      this.arriving.length = 0
+    }
     for (let i = 0; i < this.removeQueueCount; i++) {
       const id = this.removeQueue[i]
       this.alive[id] = 0
@@ -254,19 +421,24 @@ export class World {
     }
 
     let ok = true
-    this.spawnedCount = 0
     for (let i = 0; i < this.spawnQueueCount; i++) {
-      const at = i * 3
+      const at = i * 4
       const id = this.spawn(this.spawnQueue[at], this.spawnQueue[at + 1], this.spawnQueue[at + 2])
       if (id === -1) {
         ok = false
         break
       }
-      if (this.spawnedCount === this.spawned.length) this.spawned = growI32(this.spawned, this.spawned.length * 2)
-      this.spawned[this.spawnedCount++] = id
+      this.keep[id] = this.spawnQueue[at + 3]
+      this.addSpawned(id)
     }
     this.spawnQueueCount = 0
     return ok
+  }
+
+  /** @param {number} id @private */
+  addSpawned(id) {
+    if (this.spawnedCount === this.spawned.length) this.spawned = growI32(this.spawned, this.spawned.length * 2)
+    this.spawned[this.spawnedCount++] = id
   }
 
   /**
@@ -332,6 +504,29 @@ export class World {
     this.state = growI32(this.state, size, -1)
     this.stateTicks = growI32(this.stateTicks, size)
     this.placedBy = growU8(this.placedBy, size)
+    this.angle = growF64(this.angle, size)
+    this.prevAngle = growF64(this.prevAngle, size)
+    this.scale = growF64(this.scale, size)
+    this.opacity = growF64(this.opacity, size)
+    this.boxX = growF64(this.boxX, size)
+    this.boxY = growF64(this.boxY, size)
+    this.boxW = growF64(this.boxW, size)
+    this.boxH = growF64(this.boxH, size)
+    this.squash = growF64(this.squash, size)
+    this.squashV = growF64(this.squashV, size)
+    this.ground = growI32(this.ground, size)
+    this.flash = growI32(this.flash, size)
+    this.flashColor = growI32(this.flashColor, size)
+    this.serial = growI32(this.serial, size)
+    this.flip = growU8(this.flip, size)
+    this.animHeld = growU8(this.animHeld, size)
+    this.wasGround = growU8(this.wasGround, size)
+    this.landed = growU8(this.landed, size)
+    this.hits = growU8(this.hits, size)
+    this.wasHits = growU8(this.wasHits, size)
+    this.edge = growU8(this.edge, size)
+    this.keep = growU8(this.keep, size)
+    this.numbers = growF64(this.numbers, size * this.numberCount)
     this.freeIds = growI32(this.freeIds, size)
   }
 }

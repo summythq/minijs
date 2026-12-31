@@ -183,6 +183,8 @@ export function lex(source) {
         } else {
           tokens.push(token('number', m[0], Number(m[0]), line, col))
           pos += m[0].length
+          // `60%` and `60` are the same: whatever takes a percentage says so itself.
+          if (text[pos] === '%') pos++
         }
       } else if (/[A-Za-z]/.test(ch)) {
         const m = /** @type {RegExpExecArray} */ (WORD.exec(rest))

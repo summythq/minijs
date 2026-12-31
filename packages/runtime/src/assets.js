@@ -5,6 +5,7 @@
 /** @import { Loc, Look, MiniError, Program } from '@minijs/lang' */
 import { allRules, miniError } from '@minijs/lang'
 import { PLACEHOLDER_SIZE } from './config.js'
+import { isSprite, parseSprite, spriteImage } from './sprite.js'
 
 /**
  * @typedef {object} LoadedImage
@@ -13,6 +14,7 @@ import { PLACEHOLDER_SIZE } from './config.js'
  * @property {number} height
  * @property {CanvasImageSource | null} source Drawable source. Null for missing images and for headless loaders.
  * @property {boolean} missing True when loading failed; drawn as a placeholder box.
+ * @property {import('./sprite.js').SpriteFrames} [animations] For a .sprite file. The first one is how it looks at rest.
  */
 
 /**
@@ -164,6 +166,17 @@ export function collectImageSources(program) {
  */
 
 /**
+ * @param {string} src
+ * @param {AssetLoader} loader
+ * @returns {Promise<LoadedImage>}
+ */
+async function loadSprite(src, loader) {
+  const text = loader.loadText ? await loader.loadText(src) : null
+  const sprite = text === null ? null : parseSprite(text)
+  return sprite ? spriteImage(src, sprite) : placeholder(src)
+}
+
+/**
  * @param {Program} program
  * @param {AssetLoader} loader
  * @returns {Promise<LoadResult>}
@@ -171,7 +184,7 @@ export function collectImageSources(program) {
 export async function loadImages(program, loader) {
   const sources = collectImageSources(program)
   const entries = [...sources.entries()]
-  const loaded = await Promise.all(entries.map(([src]) => loader.load(src)))
+  const loaded = await Promise.all(entries.map(([src]) => (isSprite(src) ? loadSprite(src, loader) : loader.load(src))))
   const images = new Map()
   /** @type {MiniError[]} */
   const errors = []

@@ -188,7 +188,7 @@ export function stringifyAsset(data) {
 
 /**
  * RGBA bytes for one frame.
- * @param {Tileset} tileset
+ * @param {{ palette: string[] }} tileset
  * @param {string} frame
  * @param {number} w
  * @param {number} h

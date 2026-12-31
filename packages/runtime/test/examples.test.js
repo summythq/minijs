@@ -1,5 +1,5 @@
 // Every examples/**/*.mini compiles with zero problems and runs headless without runtime errors.
-// Picture sizes come from the real PNG files in the game's assets folder.
+// Picture sizes come from the real files in the game's assets folder.
 
 import { readFileSync, readdirSync, existsSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
@@ -20,10 +20,15 @@ function miniFiles(dir) {
   })
 }
 
-/** @param {Uint8Array} bytes */
-function pngSize(bytes) {
+/** @param {Uint8Array} bytes a PNG or WebP file */
+function pictureSize(bytes) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-  return { width: view.getUint32(16), height: view.getUint32(20) }
+  if (view.getUint32(0) === 0x89504e47) return { width: view.getUint32(16), height: view.getUint32(20) }
+  const kind = String.fromCharCode(...bytes.subarray(12, 16))
+  if (kind === 'VP8X') return { width: (view.getUint32(24, true) & 0xffffff) + 1, height: (view.getUint32(27, true) & 0xffffff) + 1 }
+  if (kind === 'VP8 ') return { width: view.getUint16(26, true) & 0x3fff, height: view.getUint16(28, true) & 0x3fff }
+  const bits = view.getUint32(21, true)
+  return { width: (bits & 0x3fff) + 1, height: ((bits >>> 14) & 0x3fff) + 1 }
 }
 
 /** Sizes of every picture next to a game, keyed the ways a game may name them. @param {string} file */
@@ -33,8 +38,8 @@ function sizesFor(file) {
   const sizes = {}
   if (!existsSync(assets)) return sizes
   for (const name of readdirSync(assets)) {
-    if (!name.endsWith('.png')) continue
-    const size = pngSize(readFileSync(join(assets, name)))
+    if (!/\.(png|webp)$/.test(name)) continue
+    const size = pictureSize(readFileSync(join(assets, name)))
     sizes[name] = size
     sizes[`assets/${name}`] = size
   }
@@ -47,7 +52,7 @@ function textFilesFor(file) {
   /** @type {Record<string, string>} */
   const out = {}
   for (const name of readdirSync(dir)) {
-    if (/\.(tileset|tilemap|particles|sound|music)$/.test(name)) out[name] = readFileSync(join(dir, name), 'utf8')
+    if (/\.(sprite|tileset|tilemap|particles|sound|music)$/.test(name)) out[name] = readFileSync(join(dir, name), 'utf8')
   }
   return out
 }
@@ -88,7 +93,7 @@ describe('Lantern Garden', () => {
     const file = join(root, 'lantern-garden/game.mini')
     const { program } = compile(readFileSync(file, 'utf8'))
     const input = new ManualInput()
-    const sim = await Simulation.create(/** @type {any} */ (program), { input, assets: new StaticAssetLoader({}, textFilesFor(file)), random: () => 0.5 })
+    const sim = await Simulation.create(/** @type {any} */ (program), { input, assets: new StaticAssetLoader(sizesFor(file), textFilesFor(file)), random: () => 0.5 })
     expect(sim.errors).toEqual([])
     const machine = sim.machines.machines[0]
     for (let i = 0; i < 5; i++) sim.tick()
@@ -102,12 +107,12 @@ describe('Lantern Garden', () => {
     let ticks = 0
     while (machine.gameState === 1 && ticks < 4000) {
       const hero = sim.instancesOf('hero')[0]
-      const footX = hero.x + hero.width + 22
+      const footX = hero.x + 26
       const below = sim.tiles.nameIdAt(footX, hero.y + hero.height + 2)
-      const front = sim.tiles.nameIdAt(hero.x + hero.width + 10, hero.y + hero.height - 4)
-      const beetle = sim.instancesOf('beetle').some((b) => b.x > hero.x && b.x - hero.x < 42 && Math.abs(b.y - hero.y) < 24)
+      const front = sim.tiles.nameIdAt(hero.x + 20, hero.y + hero.height - 4)
+      const slime = sim.instancesOf('slime').some((b) => b.x > hero.x && b.x - hero.x < 42 && Math.abs(b.y - hero.y) < 24)
       const gap = below === -1 || danger.has(below)
-      if (hero.onGround && (gap || front !== -1 || beetle)) {
+      if (hero.onGround && (gap || front !== -1 || slime)) {
         input.tap('up')
       }
       sim.tick()

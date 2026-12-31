@@ -2,8 +2,8 @@
 // the canvas with nearest-neighbor sampling. Smooth mode caps DPR at 2.
 
 /** @import { LoadedImage } from '../assets.js' */
-import { MAX_DEVICE_PIXEL_RATIO, PLACEHOLDER_COLOR, TEXT_FONT_FAMILY, TEXT_FONT_PX } from '../config.js'
-/** @import { Renderer, TextAlign } from './renderer.js' */
+import { BIG_TEXT_FAMILY, MAX_DEVICE_PIXEL_RATIO, PLACEHOLDER_COLOR, TEXT_FONT_FAMILY, TEXT_FONT_PX } from '../config.js'
+/** @import { ButtonState, Light, Pose, Renderer, TextAlign } from './renderer.js' */
 
 /**
  * @typedef {object} CanvasScale
@@ -69,6 +69,12 @@ export class Canvas2DRenderer {
   /** @type {boolean} */
   pixelArt
   scale = 1
+  /** Soft round light, one per color. @type {Map<string, HTMLCanvasElement>} */
+  glows = new Map()
+  /** @type {HTMLCanvasElement | null} */
+  shade = null
+  /** @type {HTMLCanvasElement | null} */
+  scratch = null
 
   /**
    * @param {HTMLCanvasElement} canvas
@@ -230,15 +236,236 @@ export class Canvas2DRenderer {
    * @param {number} y
    * @param {string} color
    * @param {TextAlign} align
+   * @param {number} [size]
    */
-  text(text, x, y, color, align) {
+  text(text, x, y, color, align, size = 0) {
     const ctx = this.ctx
-    ctx.font = `${TEXT_FONT_PX}px ${TEXT_FONT_FAMILY}`
+    ctx.font = size > 0 ? `800 ${size}px ${BIG_TEXT_FAMILY}` : `${TEXT_FONT_PX}px ${TEXT_FONT_FAMILY}`
     ctx.fillStyle = color
     ctx.textAlign = align
     ctx.textBaseline = align === 'center' ? 'middle' : 'top'
-    ctx.fillText(text, this.pixelArt ? Math.round(x) : x, this.pixelArt ? Math.round(y) : y)
+    const tx = this.pixelArt ? Math.round(x) : x
+    const ty = this.pixelArt ? Math.round(y) : y
+    if (size > 0) {
+      // Big words sit on top of the game, so a dark edge keeps them readable on anything.
+      ctx.strokeStyle = '#17130a'
+      ctx.lineWidth = size / 6
+      ctx.lineJoin = 'round'
+      ctx.strokeText(text, tx, ty)
+    }
+    ctx.fillText(text, tx, ty)
+  }
+
+  /**
+   * @param {number} x
+   * @param {number} y
+   * @param {number} w
+   * @param {number} h
+   * @param {Pose} pose
+   */
+  push(x, y, w, h, pose) {
+    const ctx = this.ctx
+    ctx.save()
+    if (this.pixelArt) {
+      x = Math.round(x)
+      y = Math.round(y)
+    }
+    ctx.translate(x + w / 2, y + h / 2 + ((1 - Math.abs(pose.scaleY)) * h) / 2)
+    if (pose.angle !== 0) ctx.rotate((-pose.angle * Math.PI) / 180)
+    ctx.scale(pose.scaleX, pose.scaleY)
+    ctx.translate(-w / 2, -h / 2)
+    ctx.globalAlpha = pose.opacity
+  }
+
+  pop() {
+    this.ctx.restore()
+  }
+
+  /** @param {number} amount */
+  zoom(amount) {
+    const s = this.scale * amount
+    const x = (this.width / 2) * (1 - amount) * this.scale
+    const y = (this.height / 2) * (1 - amount) * this.scale
+    this.ctx.setTransform(s, 0, 0, s, x, y)
+  }
+
+  /**
+   * @param {LoadedImage} image
+   * @param {number} w
+   * @param {number} h
+   * @param {string} color
+   */
+  silhouette(image, w, h, color) {
+    if (image.source === null) {
+      this.box(0, 0, w, h, color)
+      return
+    }
+    this.scratch ??= document.createElement('canvas')
+    const canvas = this.scratch
+    canvas.width = Math.max(1, Math.ceil(w))
+    canvas.height = Math.max(1, Math.ceil(h))
+    const ctx = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'))
+    ctx.imageSmoothingEnabled = !this.pixelArt
+    ctx.drawImage(image.source, 0, 0, canvas.width, canvas.height)
+    ctx.globalCompositeOperation = 'source-in'
+    ctx.fillStyle = color
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    this.ctx.drawImage(canvas, 0, 0, w, h)
+  }
+
+  /**
+   * @param {number} x
+   * @param {number} y
+   * @param {number} w
+   * @param {number} h
+   * @param {string} text
+   * @param {string} color
+   * @param {ButtonState} state
+   */
+  button(x, y, w, h, text, color, state) {
+    const ctx = this.ctx
+    x = Math.round(x)
+    y = Math.round(y) + (state === 'pressed' ? 1 : 0)
+    const r = Math.min(6, h / 3)
+    /** @param {number} grow @param {string} fill */
+    const shape = (grow, fill) => {
+      ctx.fillStyle = fill
+      ctx.beginPath()
+      ctx.roundRect(x - grow, y - grow, w + grow * 2, h + grow * 2, r + grow)
+      ctx.fill()
+    }
+    if (state === 'focus') shape(2, 'white')
+    shape(0, color)
+    if (state === 'hover' || state === 'focus') shape(0, 'rgba(255, 255, 255, 0.18)')
+    ctx.fillStyle = isLight(ctx, color) ? '#17130a' : 'white'
+    ctx.font = `700 ${Math.max(8, Math.min(TEXT_FONT_PX, h * 0.6))}px ${BIG_TEXT_FAMILY}`
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(text, x + w / 2, y + h / 2 + 0.5, w - 6)
+  }
+
+  /**
+   * @param {number} x
+   * @param {number} y
+   * @param {number} radius
+   * @param {string} color
+   * @param {number} strength
+   */
+  light(x, y, radius, color, strength) {
+    const ctx = this.ctx
+    ctx.save()
+    ctx.imageSmoothingEnabled = true
+    ctx.globalAlpha = strength
+    ctx.globalCompositeOperation = 'lighter'
+    ctx.drawImage(this.glow(color), x - radius, y - radius, radius * 2, radius * 2)
+    ctx.restore()
+  }
+
+  /**
+   * @param {number} amount
+   * @param {readonly Light[]} lights
+   * @param {number} count
+   */
+  darkness(amount, lights, count) {
+    // Half size is plenty for something this soft.
+    this.shade ??= document.createElement('canvas')
+    const canvas = this.shade
+    const w = Math.ceil(this.width / 2)
+    const h = Math.ceil(this.height / 2)
+    if (canvas.width !== w) canvas.width = w
+    if (canvas.height !== h) canvas.height = h
+    const shade = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'))
+    shade.globalCompositeOperation = 'copy'
+    shade.fillStyle = `rgba(4, 5, 16, ${amount})`
+    shade.fillRect(0, 0, w, h)
+    shade.globalCompositeOperation = 'destination-out'
+    const glow = this.glow('white')
+    for (let i = 0; i < count; i++) {
+      const l = lights[i]
+      shade.drawImage(glow, (l.x - l.radius) / 2, (l.y - l.radius) / 2, l.radius, l.radius)
+    }
+    const ctx = this.ctx
+    ctx.save()
+    ctx.imageSmoothingEnabled = true
+    ctx.drawImage(canvas, 0, 0, this.width, this.height)
+    ctx.restore()
+  }
+
+  /**
+   * @param {'fade' | 'circle'} kind
+   * @param {number} amount
+   * @param {string} color
+   * @param {number} x
+   * @param {number} y
+   */
+  cover(kind, amount, color, x, y) {
+    const ctx = this.ctx
+    const { width, height } = this
+    ctx.fillStyle = color
+    if (kind === 'fade') {
+      ctx.globalAlpha = Math.min(1, amount)
+      ctx.fillRect(0, 0, width, height)
+      ctx.globalAlpha = 1
+      return
+    }
+    const far = Math.hypot(Math.max(x, width - x), Math.max(y, height - y))
+    ctx.beginPath()
+    ctx.rect(0, 0, width, height)
+    if (amount < 1) ctx.arc(x, y, far * (1 - amount), 0, Math.PI * 2, true)
+    ctx.fill()
+  }
+
+  /**
+   * @param {string} color
+   * @returns {HTMLCanvasElement}
+   * @private
+   */
+  glow(color) {
+    let canvas = this.glows.get(color)
+    if (canvas) return canvas
+    canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 128
+    const ctx = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'))
+    // A round falloff first, then the color, so any way of writing a color works.
+    const fade = ctx.createRadialGradient(64, 64, 0, 64, 64, 64)
+    for (let i = 0; i <= 8; i++) {
+      const t = i / 8
+      fade.addColorStop(t, `rgba(0, 0, 0, ${(1 - t * t) ** 2})`)
+    }
+    ctx.fillStyle = fade
+    ctx.fillRect(0, 0, 128, 128)
+    ctx.globalCompositeOperation = 'source-in'
+    ctx.fillStyle = color
+    ctx.fillRect(0, 0, 128, 128)
+    this.glows.set(color, canvas)
+    return canvas
   }
 
   end() {}
+}
+
+/** @type {Map<string, boolean>} */
+const lightColors = new Map()
+
+/**
+ * Whether dark letters read better than white ones on a color.
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {string} color
+ * @returns {boolean}
+ */
+function isLight(ctx, color) {
+  let light = lightColors.get(color)
+  if (light === undefined) {
+    // The canvas turns names like `tomato` into #rrggbb.
+    ctx.fillStyle = '#000000'
+    ctx.fillStyle = color
+    const hex = String(ctx.fillStyle)
+    const [r, g, b] = [1, 3, 5].map((i) => {
+      const v = parseInt(hex.slice(i, i + 2), 16) / 255
+      return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
+    })
+    light = 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.19
+    lightColors.set(color, light)
+  }
+  return light
 }

@@ -87,11 +87,11 @@ describe('actions', () => {
     expect(act('add 1 to score')).toEqual({ kind: 'addVar', name: 'score', amount: n(1) })
     expect(act('subtract 1 from lives')).toEqual({ kind: 'subtractVar', name: 'lives', amount: n(1) })
   })
-  it('only sets x, y, vx or vy', () => {
+  it('does not set the size directly', () => {
     expect(parseErrorOf(() => parseAction(cursor('set player width to 3')))).toEqual({
       code: 'expected',
-      message: 'I expected x, y, vx or vy here, but found "width".',
-      hint: 'You can only set x, y, vx or vy.',
+      message: 'I expected a number I can change here, but found "width".',
+      hint: 'To change its size, write: set player scale to 2',
       line: 1,
       col: 12,
     })
@@ -163,7 +163,7 @@ describe('actions', () => {
     expect(parseErrorOf(() => parseAction(cursor('jmup player')))).toEqual({
       code: 'unknown-word',
       message: 'I don\'t know how to "jmup".',
-      hint: 'Actions start with: move, push, stop, set, add, subtract, make, remove, change, play, show, hide, log, restart, burst, start, switch.',
+      hint: 'Actions start with: move, push, stop, set, add, subtract, make, remove, change, play, show, hide, log, restart, burst, start, switch, if, repeat, for, wait, turn, point, face, flip, fade, glide, squash, stretch, shake, flash, pause, resume, keep, wrap, go.',
       line: 1,
       col: 1,
     })
@@ -198,7 +198,7 @@ describe('looks', () => {
   it('reports a missing shape', () => {
     expect(parseErrorOf(() => parseLook(cursor('red')))).toMatchObject({
       code: 'expected',
-      message: 'I expected "box" or "circle" here, but found the end of the line.',
+      message: 'I expected "box", "circle" or "button" here, but found the end of the line.',
     })
   })
   it('rejects zero sizes', () => {

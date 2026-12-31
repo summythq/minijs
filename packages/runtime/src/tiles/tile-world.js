@@ -436,8 +436,10 @@ export class TileWorld {
    * @param {number} viewH
    * @param {boolean} front
    * @param {number} tick
+   * @param {number} [padX] How much more is visible on each side when zoomed out.
+   * @param {number} [padY]
    */
-  draw(renderer, camX, camY, viewW, viewH, front, tick) {
+  draw(renderer, camX, camY, viewW, viewH, front, tick, padX = 0, padY = 0) {
     const table = this.catalog.tileTable
     for (const map of this.maps) {
       if (!map.visible) continue
@@ -448,10 +450,10 @@ export class TileWorld {
         if (layer.front !== front || !layer.visible) continue
         const originX = Math.round(map.x - camX * layer.parallax)
         const originY = Math.round(map.y - camY * layer.parallax)
-        const first = Math.max(0, Math.floor(-originX / tileW))
-        const last = Math.min(width - 1, Math.floor((viewW - originX) / tileW))
-        const top = Math.max(0, Math.floor(-originY / tileH))
-        const bottom = Math.min(height - 1, Math.floor((viewH - originY) / tileH))
+        const first = Math.max(0, Math.floor((-padX - originX) / tileW))
+        const last = Math.min(width - 1, Math.floor((viewW + padX - originX) / tileW))
+        const top = Math.max(0, Math.floor((-padY - originY) / tileH))
+        const bottom = Math.min(height - 1, Math.floor((viewH + padY - originY) / tileH))
         for (let row = top; row <= bottom; row++) {
           for (let col = first; col <= last; col++) {
             const i = row * width + col

@@ -9,6 +9,9 @@ import { BrowserInput } from './input.js'
 import { FixedLoop, browserScheduler } from './loop.js'
 import { Canvas2DRenderer } from './render/canvas2d.js'
 import { drawWorld } from './render/draw-world.js'
+/** @import { SaveStore } from './saves.js' */
+import { BrowserSaves } from './saves.js'
+import { repaintSprite } from './sprite.js'
 import { Simulation } from './simulation.js'
 import { createTouchButtons, hasTouchScreen } from './touch.js'
 
@@ -24,10 +27,12 @@ import { createTouchButtons, hasTouchScreen } from './touch.js'
  * @property {EventTarget} [keyTarget] Where to listen for keys. Default `window`. Pass the canvas (with a
  *   tabindex) when the page has other text inputs, so typing elsewhere does not drive the game.
  * @property {boolean} [sound] Play the game's sounds and music. Default true.
+ * @property {string} [saveKey] Names this game for numbers that are `saved`. Default: the address of the page.
+ * @property {SaveStore} [saves] Keep saved numbers somewhere else.
  * @property {boolean} [muted] Start with sound turned down.
  */
 
-/** @typedef {'error' | 'stop' | 'log'} GameEvent */
+/** @typedef {'error' | 'stop' | 'restart' | 'log'} GameEvent `restart` is a game that goes on after it stopped. */
 
 /**
  * @template E extends GameEvent
@@ -47,6 +52,7 @@ export class Game {
   loop
   errorListeners = new Set()
   stopListeners = new Set()
+  restartListeners = new Set()
   logListeners = new Set()
   /** @type {(() => void) | null} */
   removeTouchButtons = null
@@ -61,6 +67,9 @@ export class Game {
   audio = null
   /** @type {(() => void) | null} */
   removeVisibility = null
+  /** @type {(() => void) | null} */
+  removePageHide = null
+  cursor = ''
 
   /**
    * @param {HTMLCanvasElement} canvas
@@ -80,12 +89,22 @@ export class Game {
         this.removeVisibility = () => document.removeEventListener('visibilitychange', sync)
       }
     }
+    if (typeof window !== 'undefined' && window.addEventListener) {
+      const save = () => this.simulation?.storeSaved()
+      window.addEventListener('pagehide', save)
+      this.removePageHide = () => window.removeEventListener('pagehide', save)
+    }
     this.loop = new FixedLoop(
       {
         tick: () => this.simulation.tick(),
         render: (alpha) => {
           drawWorld(this.renderer, this.simulation, this.simulation.stopped ? 1 : alpha)
-          if (this.simulation.stopped) this.loop.stop()
+          this.updateCursor()
+          if (this.simulation.stopped && !this.simulation.listening) this.loop.stop()
+        },
+        speed: () => {
+          const { effects, paused, stopped, covered } = this.simulation
+          return paused || stopped || covered > 0 ? 1 : effects.speed
         },
       },
       options.scheduler ?? browserScheduler,
@@ -122,7 +141,7 @@ export class Game {
       return () => this.errorListeners.delete(fn)
     }
     const fn = listener
-    const set = event === 'log' ? this.logListeners : this.stopListeners
+    const set = event === 'log' ? this.logListeners : event === 'restart' ? this.restartListeners : this.stopListeners
     set.add(fn)
     return () => set.delete(fn)
   }
@@ -151,6 +170,19 @@ export class Game {
     this.attach()
   }
 
+  /**
+   * Show a changed drawing in the running game, without starting it again.
+   * @param {string} src the name the game uses
+   * @param {import('./sprite.js').Sprite} sprite
+   * @returns {boolean} false when the game doesn't show it, or has to `reload` for this change
+   */
+  repaintSprite(src, sprite) {
+    const image = this.simulation.images.get(src)
+    if (!image || !repaintSprite(image, sprite)) return false
+    if (this.simulation.stopped) drawWorld(this.renderer, this.simulation, 1)
+    return true
+  }
+
   /** Freeze the simulation and keep its last frame without redrawing it. */
   stop() {
     this.simulation.stop()
@@ -163,6 +195,8 @@ export class Game {
   destroy() {
     if (this.destroyed) return
     this.destroyed = true
+    this.simulation.storeSaved()
+    this.removePageHide?.()
     this.loop.stop()
     this.input.detach()
     this.audio?.destroy()
@@ -173,7 +207,17 @@ export class Game {
     this.resizeObserver = null
     this.errorListeners.clear()
     this.stopListeners.clear()
+    this.restartListeners.clear()
     this.logListeners.clear()
+  }
+
+  /** A hand over buttons, like everywhere else. @private */
+  updateCursor() {
+    if (this.simulation.catalog.buttonTypes.length === 0) return
+    const cursor = this.simulation.buttonUnderPointer() >= 0 ? 'pointer' : ''
+    if (cursor === this.cursor) return
+    this.cursor = cursor
+    this.canvas.style.cursor = cursor
   }
 
   /** @private */
@@ -190,8 +234,10 @@ export class Game {
    * @returns {Promise<Simulation>}
    * @private
    */
-  createSimulation(program) {
-    return Simulation.create(program, {
+  async createSimulation(program) {
+    this.simulation?.storeSaved()
+    const simulation = await Simulation.create(program, {
+      saves: this.options.saves ?? this.browserSaves(),
       input: this.input,
       assets: this.options.assets ?? new BrowserAssetLoader(this.options.assetsBase ?? ''),
       random: this.options.random,
@@ -204,7 +250,24 @@ export class Game {
       onLog: (text, tick) => {
         for (const fn of this.logListeners) fn(text, tick)
       },
+      onRestart: () => {
+        for (const fn of this.restartListeners) fn()
+      },
     })
+    simulation.effects.calm =
+      typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+    return simulation
+  }
+
+  /** @private */
+  browserSaves() {
+    try {
+      if (typeof localStorage === 'undefined') return undefined
+    } catch {
+      // A sandboxed frame: even looking at localStorage throws there.
+      return undefined
+    }
+    return new BrowserSaves(this.options.saveKey ?? (typeof location === 'undefined' ? 'game' : location.pathname))
   }
 
   /**

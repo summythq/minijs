@@ -164,4 +164,4 @@ Up to 6,000 at once. After that the oldest are reused, so nothing breaks.
 No. If you need something that hits things, like a bullet, use a [thing](language.md#things). You can add a `trail` effect to it for looks.
 
 **Can I see how many are flying?**
-Yes: the **Game values** tab under your game shows the count.
+Yes: the **Values** tab under your game shows the count.

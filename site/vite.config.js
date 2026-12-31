@@ -1,10 +1,24 @@
+import { resolve } from 'node:path'
 import { defineConfig } from 'vite'
 
-// The site build script includes the Studio in dist/studio and the exported
-// games in dist/play. Running Vite alone only builds the landing page.
+// The site build script includes the Studio in dist/studio, the exported games in
+// dist/play, the guide and the other pages. Running Vite alone builds the landing page and
+// the small script those pages share, whose name stays the same because they name it.
 export default defineConfig({
   base: '/',
   publicDir: 'public',
-  build: { outDir: 'dist', emptyOutDir: true },
+  build: {
+    outDir: 'dist',
+    emptyOutDir: true,
+    rollupOptions: {
+      input: {
+        index: resolve(import.meta.dirname, 'index.html'),
+        pages: resolve(import.meta.dirname, 'src/next/pages.js'),
+      },
+      output: {
+        entryFileNames: (chunk) => (chunk.name === 'index' ? 'assets/[name]-[hash].js' : 'next/[name].js'),
+      },
+    },
+  },
   server: { port: 5175 },
 })

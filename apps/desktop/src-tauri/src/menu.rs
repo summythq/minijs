@@ -31,9 +31,9 @@ fn about<R: Runtime>(app: &AppHandle<R>, name: &str) -> AboutMetadata<'static> {
     AboutMetadata {
         name: Some(name.to_string()),
         version: Some(app.package_info().version.to_string()),
-        copyright: Some("Copyright 2026 Ambytion".into()),
-        website: Some("https://minijs.ambytion.net".into()),
-        website_label: Some("minijs.ambytion.net".into()),
+        copyright: Some("Copyright 2026 summyt".into()),
+        website: Some("https://minijs.summyt.net".into()),
+        website_label: Some("minijs.summyt.net".into()),
         ..Default::default()
     }
 }
@@ -144,7 +144,7 @@ pub fn player<R: Runtime>(app: &AppHandle<R>, title: &str) -> tauri::Result<Menu
                 &PredefinedMenuItem::about(app, None, Some(AboutMetadata {
                     name: Some(name.clone()),
                     comments: Some("Made with minijs".into()),
-                    website: Some("https://minijs.ambytion.net".into()),
+                    website: Some("https://minijs.summyt.net".into()),
                     website_label: Some("Made with minijs".into()),
                     ..Default::default()
                 }))?,

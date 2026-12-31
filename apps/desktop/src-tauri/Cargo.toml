@@ -2,9 +2,9 @@
 name = "minijs-studio"
 version = "0.1.1"
 description = "minijs Studio: make 2D games by writing plain sentences."
-authors = ["Ambytion"]
+authors = ["summyt"]
 license = "Apache-2.0"
-repository = "https://github.com/ambytionhq/minijs"
+repository = "https://github.com/summythq/minijs"
 edition = "2021"
 rust-version = "1.77.2"
 

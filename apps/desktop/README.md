@@ -30,9 +30,9 @@ cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml
 
 ## Releases and updates
 
-Pushing a tag like `v0.2.0` runs `.github/workflows/release.yml`. The workflow builds all three systems in a draft release in the public **`ambytionhq/minijs`** repository. It checks that the updater manifest contains signed downloads for macOS Intel, macOS Apple silicon, Windows x64 and Linux x64 before publishing. Failed builds leave a draft, so installed apps never discover a partial release.
+Pushing a tag like `v0.2.0` runs `.github/workflows/release.yml`. The workflow builds all three systems in a draft release in the public **`summythq/minijs`** repository. It checks that the updater manifest contains signed downloads for macOS Intel, macOS Apple silicon, Windows x64 and Linux x64 before publishing. Failed builds leave a draft, so installed apps never discover a partial release.
 
-The app downloads `https://github.com/ambytionhq/minijs/releases/latest/download/latest.json` without authentication. Website downloads point to the same repository. A separate releases repository or personal access token is no longer needed. The workflow uses its scoped `GITHUB_TOKEN` with `contents: write` permission.
+The app downloads `https://github.com/summythq/minijs/releases/latest/download/latest.json` without authentication. Website downloads point to the same repository. A separate releases repository or personal access token is no longer needed. The workflow uses its scoped `GITHUB_TOKEN` with `contents: write` permission.
 
 Signing setup:
 

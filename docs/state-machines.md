@@ -287,4 +287,4 @@ No. Each thing has one `states` block, and the game has one.
 Yes, and they keep working as usual. They run first in each moment, then each state's `always` lines and `go to` checks. Use normal rules for things that are always true, and states for things that depend on what a thing is doing.
 
 **Where can I see what state something is in?**
-Besides the boxes and arrows, the **Game values** tab under your game has a **States** section.
+Besides the boxes and arrows, the **Values** tab under your game has a **States** section.

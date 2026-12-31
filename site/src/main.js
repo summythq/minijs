@@ -132,7 +132,7 @@ function labelDownloads() {
   document.querySelector('#download-main span').textContent = `Download for ${systems[system]}`
   const others = document.getElementById('download-others')
   const rest = Object.entries(systems).filter(([key]) => key !== system)
-  const link = (label) => `<a href="https://github.com/ambytionhq/minijs/releases/latest">${label}</a>`
+  const link = (label) => `<a href="https://github.com/summythq/minijs/releases/latest">${label}</a>`
   others.innerHTML = `Also for ${link(rest[0][1])} and ${link(rest[1][1])}. Free, with updates built in.`
 }
 

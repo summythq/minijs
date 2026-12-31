@@ -120,7 +120,7 @@ fn remove_plist_array(xml: &str, key: &str) -> String {
 /// The exported game's Info.plist: its own name and id (so it keeps its own
 /// saved data and window size), and no claim on `.mini` files.
 pub fn patch_info_plist(xml: &str, title: &str) -> String {
-    let id = format!("net.ambytion.minijs.game.{}", slug(title));
+    let id = format!("net.summyt.minijs.game.{}", slug(title));
     let xml = set_plist_string(xml, "CFBundleName", title);
     let xml = set_plist_string(&xml, "CFBundleDisplayName", title);
     let xml = set_plist_string(&xml, "CFBundleIdentifier", &id);
@@ -297,7 +297,7 @@ mod tests {
 		</dict>
 	</array>
 	<key>CFBundleIdentifier</key>
-	<string>net.ambytion.minijs</string>
+	<string>net.summyt.minijs</string>
 	<key>CFBundleName</key>
 	<string>minijs Studio</string>
 </dict>
@@ -308,7 +308,7 @@ mod tests {
         let out = patch_info_plist(PLIST, "Cats & Dogs");
         assert!(out.contains("<key>CFBundleName</key>\n\t<string>Cats &amp; Dogs</string>"));
         assert!(out.contains("<key>CFBundleDisplayName</key>\n\t<string>Cats &amp; Dogs</string>"));
-        assert!(out.contains("<string>net.ambytion.minijs.game.cats-dogs</string>"));
+        assert!(out.contains("<string>net.summyt.minijs.game.cats-dogs</string>"));
         assert!(!out.contains("CFBundleDocumentTypes"));
         assert!(!out.contains("<string>mini</string>"));
         assert!(out.contains("<string>Cats &amp; Dogs</string>\n\t<key>CFBundleIdentifier</key>"));
@@ -396,6 +396,6 @@ mod tests {
         assert_eq!(fs::read_to_string(root.join("Contents/Resources/game.minipack")).unwrap(), "code\n");
         assert_eq!(fs::read_to_string(root.join("Contents/MacOS/minijs-studio")).unwrap(), "binary");
         let plist = fs::read_to_string(root.join("Contents/Info.plist")).unwrap();
-        assert!(plist.contains("net.ambytion.minijs.game.cloud-hopper"));
+        assert!(plist.contains("net.summyt.minijs.game.cloud-hopper"));
     }
 }

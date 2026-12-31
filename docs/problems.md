@@ -49,7 +49,7 @@ You used a thing where a number goes. Things aren't numbers, but their position 
 minijs didn't recognize the first word of the line. Check the spelling. At the left edge, lines start with `game`, `thing`, `control`, `map`, `when`, `always`, or a name followed by `starts at`.
 
 **I don't know how to "jump".**
-Actions start with one of these words: `move`, `push`, `stop`, `set`, `add`, `subtract`, `make`, `remove`, `change`, `play`, `show`, `log`, `restart`. To jump, write `push player up 7`.
+Every action has to be one minijs knows. Studio's Help lists them all, and the [language guide](language.md#actions-what-to-do) explains them. To jump, write `push player up 7`.
 
 **I expected a number here, but found ...**
 Something is missing or in the wrong order. Look at the hint and compare the line with an example. Common causes: `starts at 40 100` (missing comma, write `40, 100`), or `size 16x16` (write `16 by 16`).
@@ -168,7 +168,7 @@ Add `and player is on ground` to the jump rule.
 You used `push` for walking. `push` keeps going; `move` only happens while the key is held. Use `move player right 2` in a `held` rule.
 
 **My "you win" rule never happens.**
-Open the **Game values** tab and watch the number while you play. Maybe it skips past the number you're checking (for example `add 2 to score` never lands on 15). Use `is above` instead of `is` to be safe: `when score is above 14`.
+Open the **Values** tab and watch the number while you play. Maybe it skips past the number you're checking (for example `add 2 to score` never lands on 15). Use `is above` instead of `is` to be safe: `when score is above 14`.
 
 **A rule happens over and over when I want it once.**
 `held`, `always` and `touches` happen every moment. Use `pressed` for keys. For touches, remove one of the two things, move it away, or use a number to remember it already happened.
@@ -183,7 +183,13 @@ Outside a `touches` or `clicked on` rule, a name means every one of them. Inside
 Text stays until the game restarts. Show changing values from one `show text` line in an `always` rule, so it replaces itself, rather than from several different rules.
 
 **My restart key doesn't work after game over.**
-`stop game` stops every rule, including keys. Use the [restart key recipe](recipes.md#game-over-with-a-restart-key) instead.
+After `stop game`, a key rule only runs when it says `restart game` or goes to a room. See the [restart key recipe](recipes.md#game-over-with-a-restart-key).
+
+**"I don't know the number ..."**
+Every copy only has the numbers its `thing` block gives it. Add a line like `has health 3` there. See [Numbers on things](bigger-games.md#numbers-on-things).
+
+**My things from the last room are gone.**
+A room takes everything in it along when it closes. Start things that should stay outside the rooms, at the left edge, with `starts at` in their `thing` block.
 
 **Something is drawn behind something else.**
 Things are drawn in the order their `thing` blocks appear in your file. Move the block of the thing that should be on top further down.
@@ -206,7 +212,7 @@ See [Tile map questions](tilemaps.md#questions).
 In the browser, projects live in that one browser on that one computer. A different browser, a private window, or clearing site data won't have them. Keep backups with **Download zip** from the project's **⋯** menu.
 
 **How do I move a project to another computer?**
-**Export → Whole project** downloads a `.zip`. On the other computer, use **Add existing → Import a game**.
+**Export → Whole project** downloads a `.zip`. On the other computer, use **Bring one in → Import a game**.
 
 **Can I use minijs offline?**
 Yes, after you've opened Studio once with internet. See [Working offline](studio.md#working-offline).
@@ -215,4 +221,4 @@ Yes, after you've opened Studio once with internet. See [Working offline](studio
 It isn't signed by Apple or Microsoft yet. On a Mac, right-click it and choose **Open**. On Windows, click **More info**, then **Run anyway**.
 
 **Something still isn't right.**
-[Open an issue on GitHub](https://github.com/ambytionhq/minijs/issues) and paste your game file. Say what you expected to happen and what happened instead.
+[Open an issue on GitHub](https://github.com/summythq/minijs/issues) and paste your game file. Say what you expected to happen and what happened instead.

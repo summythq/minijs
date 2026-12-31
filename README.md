@@ -37,10 +37,10 @@ That's a complete game: a box that runs and jumps. No brackets, no semicolons. W
 
 ## Start making games
 
-- **[Open Studio in your browser](https://minijs.ambytion.net/studio/)**. Nothing to install.
-- **[Download the desktop app](https://github.com/ambytionhq/minijs/releases/latest)** for Mac, Windows and Linux.
+- **[Open Studio in your browser](https://minijs.summyt.net/studio/)**. Nothing to install.
+- **[Download the desktop app](https://github.com/summythq/minijs/releases/latest)** for Mac, Windows and Linux.
 
-Then follow **[Getting started](docs/getting-started.md)** to build your first game in about 15 minutes, or click **Start the tutorial** inside Studio.
+Then follow **[Getting started](docs/getting-started.md)** to build your first game in about 15 minutes, or fix a broken one in the [tutorial](https://minijs.summyt.net/studio/#/learn).
 
 ## What you can make
 
@@ -63,6 +63,7 @@ When it's done, share a link, download it as one `.html` file that plays in any 
 | [How do I...?](docs/recipes.md) | Copy-and-paste answers: lives, enemies, shooting, timers, restart keys |
 | [Language guide](docs/language.md) | Every word minijs understands |
 | [Using Studio](docs/studio.md) | Files, pictures, sharing, exporting, the desktop app |
+| [Draw a character](docs/characters.md) | Draw a hero with animations that play by themselves |
 | [Tile maps](docs/tilemaps.md) | Paint levels with tiles, draw your own, autotile, layers |
 | [Particles](docs/particles.md) | Sparkles, smoke, fire, explosions, rain and snow |
 | [Sound and music](docs/sound.md) | Sound effects and looping music, with no recordings needed |
@@ -75,16 +76,17 @@ Open any of these from the Studio home page, or read them here.
 
 | Game | Shows |
 |---|---|
-| [Cloud Hopper](examples/cloud-hopper/game.mini) | A full platformer with a level drawn from letters |
-| [Star Defender](examples/star-defender/game.mini) | An arcade shooter |
-| [Crypt Dash](examples/crypt-dash/game.mini) | A top-down adventure with keys, doors and ghosts |
-| [Lantern Garden](examples/lantern-garden/game.mini) | Painted tile maps, autotile, particles, sound, music and state machines together |
+| [Cloud Hopper](examples/cloud-hopper/game.mini) | A full platformer: levels drawn from letters, scenery that scrolls, a cloud you can ride |
+| [Star Defender](examples/star-defender/game.mini) | An arcade shooter with waves, a boss and a saved best score |
+| [Crypt Dash](examples/crypt-dash/game.mini) | A dark maze: light, a lantern that scares ghosts, keys and doors |
+| [Lantern Garden](examples/lantern-garden/game.mini) | Painted tile maps, autotile, particles, light, sound, music and state machines together |
 | [platformer.mini](examples/basics/platformer.mini) | Jumping, gravity, collecting coins, camera |
 | [coin-dash.mini](examples/basics/coin-dash.mini) | Top-down movement, patrolling enemies, lives |
 | [dodge.mini](examples/basics/dodge.mini) | Falling rocks, random spawns, leaving the screen |
 | [clicker.mini](examples/basics/clicker.mini) | Clicking on things, counters, buying upgrades |
 | [hero.mini](examples/basics/hero.mini) | Pictures and walk animation |
 | [controls.mini](examples/basics/controls.mini) | Keyboard, mouse, gamepads, sticks, touch buttons, controls, `log` |
+| [firefly.mini](examples/basics/firefly.mini) | Rooms, light, a lamp that runs low, enemies with moods |
 
 There is also [Moss Run](examples/moss-run/game.mini), a short forest platformer with ledges, patrolling beetles and a goal to reach. It is not on the Studio home page yet.
 

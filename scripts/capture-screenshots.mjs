@@ -34,6 +34,7 @@ const TYPES = /** @type {Record<string, string>} */ ({
   '.js': 'text/javascript',
   '.css': 'text/css',
   '.png': 'image/png',
+  '.webp': 'image/webp',
   '.svg': 'image/svg+xml',
   '.json': 'application/json',
   '.webmanifest': 'application/manifest+json',
@@ -242,10 +243,14 @@ async function main() {
     await page.send('Page.enable')
     await page.send('Runtime.enable')
 
+    // Some browsers reload their first tabs once their ad blocker is ready.
+    await sleep(2500)
+
     // The picture editors, for the feature guides in docs/.
     await page.setView({ width: 1440, height: 900, dark: true })
     /** @type {Array<[string, string, string]>} */
     const tools = [
+      ['hero.sprite', 'tool-sprite', ''],
       ['garden.tilemap', 'tool-tilemap', ''],
       ['garden.tileset', 'tool-tileset', ''],
       ['pop.particles', 'tool-particles', 'document.querySelector(".fx-canvas").dispatchEvent(new PointerEvent("pointerdown", { clientX: 520, clientY: 330, bubbles: true }))'],
@@ -297,7 +302,7 @@ async function main() {
         },
       ],
     ]
-    for (const [name, play] of games) {
+    for (const [name, play] of process.env.SHOTS === 'studio' ? [] : games) {
       await page.setView({ width: 960, height: 540 })
       await page.go(`${origin}/play/${name}.html`)
       await page.eval('document.querySelector("canvas")?.focus(), true')

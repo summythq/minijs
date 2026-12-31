@@ -14,6 +14,8 @@ minijs lets you make 2D games by writing plain sentences. No coding experience n
 | [How do I...?](recipes.md) | Copy a ready-made answer: jumping, lives, enemies, shooting, timers, levels, restart keys |
 | [Language guide](language.md) | Look up any word or rule minijs understands |
 | [Using Studio](studio.md) | Learn the editor: files, pictures, sharing, exporting, the desktop app, offline use |
+| [Bigger games](bigger-games.md) | Add rooms, health, choices, waiting, aiming, light, buttons and saved scores |
+| [Draw a character](characters.md) | Draw a hero with animations that play by themselves |
 | [Tile maps](tilemaps.md) | Paint levels with tiles, draw your own tiles, use autotile and layers |
 | [Particles](particles.md) | Add sparkles, smoke, fire, explosions, rain and snow |
 | [Sound and music](sound.md) | Add sound effects and looping music, with no recordings needed |

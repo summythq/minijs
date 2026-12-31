@@ -19,6 +19,8 @@ Everything minijs understands, explained with examples. If you are brand new, st
 - [How a moment in the game works](#how-a-moment-in-the-game-works)
 - [Limits to know about](#limits-to-know-about)
 
+There is more in [Bigger games](bigger-games.md): rooms, health for every enemy, choices, waiting, aiming, light and saved numbers.
+
 ## How a game file is laid out
 
 A game is one text file ending in `.mini`. It is made of **blocks**. A block is a line at the left edge, followed by lines pushed in underneath it.
@@ -208,6 +210,18 @@ PNG, JPG, GIF, WebP, SVG, AVIF and BMP all work. PNG is best for pixel art. The 
 If a picture can't be found, minijs draws a bright pink square in its place and tells you about it in the **Problems** tab. The game keeps running.
 
 > **Tip:** for crisp pixel art, add `pixel art` to the `game` block and draw your pictures at the real game size (for example 16 by 16), not scaled up.
+
+### Drawing a character
+
+In Studio you can draw a character with its animations in one `.sprite` file:
+
+```mini
+thing hero
+  looks like "hero.sprite"
+  animates itself
+```
+
+`animates itself` picks the right animation from how the thing moves and turns it to face the way it goes. See [Draw a character](characters.md).
 
 ### Animation
 
@@ -541,7 +555,7 @@ Each `show text` line in your file owns its own text on the screen. Running that
 | `stop game` | Freezes everything. The last picture stays on screen. |
 | `restart game` | Starts over from the beginning: every thing and number back to how it started |
 
-> **Heads up:** after `stop game`, no rules run at all, including key presses, so a "press R to restart" rule won't work. The player can use the **Restart** button in Studio. For a restart key in a finished game, see [Game over with a restart key](recipes.md#game-over-with-a-restart-key).
+> **Heads up:** after `stop game`, only one kind of rule still runs: one that starts with a key, a click or a button, and that says `restart game` or goes to a room.
 
 ## Which thing does a name mean?
 
@@ -666,20 +680,15 @@ The game runs 60 moments ("ticks") per second, always, no matter how fast the sc
 5. Remove things that were removed, then add things that were made.
 6. Flip animation pictures.
 
-Then the screen is drawn. Things are drawn in the order their `thing` blocks appear in your file, so list backgrounds first and the player near the end. Text is drawn on top of everything.
+Then the screen is drawn. Things are drawn in the order their `thing` blocks appear in your file (or by `layer`), so list backgrounds first and the player near the end. Text is drawn on top of everything.
 
 Speeds and distances are in pixels per moment. `move player right 2` is 120 pixels per second. `gravity 0.4` adds 0.4 to a falling thing's downward speed every moment.
 
 ## Limits to know about
 
-- **No sound yet.**
-- **Numbers belong to the whole game,** not to one thing. Every enemy can't have its own health. (Tip: use different kinds of things, like `enemy` and `hurt-enemy`.)
-- **Shapes are rectangles for bumping.** Circles and see-through parts of pictures still count as their full rectangle.
-- **Things don't turn or grow.** No rotation or scaling. Use a different picture instead.
-- **No waiting inside a rule.** Use `when after 3 seconds` or `when every 3 seconds` instead.
-- **One text size.** Text is always the same small font.
-- **`stop game` stops all rules,** including keys. See [the recipe](recipes.md#game-over-with-a-restart-key) for a restart key.
-- **Moving platforms don't carry riders.** A `fixed` platform you `move` slides out from under the player.
-- **`when coin touches coin`** only knows about one of the two coins.
+- **Tapping is for one finger.** On touch screens, the last finger is the mouse.
+- **`stop game` stops almost everything.** Only key, click and button rules that restart the game or go to a room still run.
+- **Things are blocked as boxes.** A `round` thing touches like a circle, but it stands on and bumps into things with its box. A turned thing keeps its box too.
+- **`around walls`** looks at solid things that are `fixed` and at solid tiles, up to 160 squares from side to side.
 - **At most 10,000 things at once.** More than that stops the game with a message.
-- **The camera** keeps the followed thing centered and can show empty space past the edge of your level, unless you add `camera stays inside` to the `game` block.
+- **The camera** can show empty space past the edge of your level, unless you add `camera stays inside` to the `game` block or the room.

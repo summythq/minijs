@@ -39,10 +39,10 @@ const arrowGlyph = (() => {
   return String.fromCodePoint(Number.parseInt(match[1], 16))
 })()
 
-const asset = (name) => pathToFileURL(join(ROOT, 'examples/cloud-hopper/assets', name)).href
+const asset = (name) => pathToFileURL(join(ROOT, 'site/public/next/art', name)).href
 
 // Finder always draws the icon names in black, so the picture stays light:
-// Cloud Hopper's sky, its pixel clouds, and a strip of its grass.
+// Cloud Hopper's sky and clouds, over a strip of grass.
 const page = `<!doctype html>
 <html>
 <head>
@@ -62,7 +62,7 @@ const page = `<!doctype html>
       radial-gradient(300px 180px at 50% 58%, rgba(255, 255, 255, 0.75), transparent 72%),
       linear-gradient(180deg, #bfe4ff 0%, #dcf0ff 48%, #f1f9ff 100%);
   }
-  .pixel { position: absolute; image-rendering: pixelated; }
+  .pixel { position: absolute; }
   .cloud-a { left: 26px; top: 30px; width: 120px; opacity: 0.95; }
   .cloud-b { left: 532px; top: 24px; width: 96px; opacity: 0.85; }
   h1 {
@@ -90,17 +90,17 @@ const page = `<!doctype html>
   .ground { position: absolute; left: 0; right: 0; bottom: 0; height: 36px; }
   .grass {
     position: absolute; left: 0; right: 0; top: 0; height: 18px;
-    background: url("${asset('grass.png')}") repeat-x 0 0 / 18px 18px; image-rendering: pixelated;
+    background: #6fd463; border-top: 3px solid #17130a;
   }
   .dirt {
     position: absolute; left: 0; right: 0; top: 18px; bottom: 0;
-    background: url("${asset('dirt.png')}") repeat 0 0 / 18px 18px; image-rendering: pixelated;
+    background: #8a5a34;
   }
 </style>
 </head>
 <body>
-  <img class="pixel cloud-a" src="${asset('sky-cloud.png')}" alt="" />
-  <img class="pixel cloud-b" src="${asset('sky-cloud.png')}" alt="" />
+  <img class="pixel cloud-a" src="${asset('cloud1.webp')}" alt="" />
+  <img class="pixel cloud-b" src="${asset('cloud2.webp')}" alt="" />
   <h1>Drag minijs Studio into Applications</h1>
   <p class="sub">Then open it from Launchpad or your Applications folder.</p>
   <div class="arrow">${arrowGlyph}</div>

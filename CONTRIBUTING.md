@@ -30,10 +30,9 @@ Open the address it prints to use Studio from source. It reloads as you edit.
 | `npm run desktop:dev` | The desktop app (needs Rust, see [apps/desktop](apps/desktop/README.md)) |
 | `npm run desktop:build` | Desktop installers for your system |
 | `npm run screenshots` | Regenerates the screenshots in `docs/screenshots` |
-| `node scripts/make-example-assets.mjs` | Redraws the hero pictures in `examples/basics/assets` |
 | `node scripts/make-systems-example.mjs` | Rewrites the tile set, tile map, sound and music files of Lantern Garden |
 | `SHOTS=tools node scripts/capture-screenshots.mjs` | Only the picture editor screenshots used in the docs |
-| `node scripts/make-showcase-art.mjs` | Redraws the pictures for Cloud Hopper, Star Defender, Crypt Dash and Moss Run |
+| `node scripts/make-showcase-art.mjs` | Redraws the pictures for Moss Run |
 
 ## How it fits together
 
@@ -42,7 +41,7 @@ packages/lang      compile(source) -> { program, errors }. Plain JavaScript, no 
 packages/runtime   start(program, canvas) runs it in a page. Also runs headless for tests.
 playground         minijs Studio: projects, file browser, CodeMirror editor, live game, sharing, export.
 apps/desktop       Studio in a native window (Tauri), plus "export as app".
-site               The landing page at minijs.ambytion.net.
+site               The landing page at minijs.summyt.net.
 examples           Sample games. Every one is compiled and run by the tests.
 ```
 
@@ -75,25 +74,15 @@ Error messages, Studio text and the docs in `docs/` are read by people who have 
 
 ## Deploying the website
 
-Vercel builds are configured in `vercel.json`. The repository-root deployment runs `npm run site:build` and publishes `site/dist`. Projects whose Root Directory is `site` use `site/vercel.json`; enable access to files outside that directory so the build can include the sibling Studio, language, runtime and example workspaces. The site workspace's `npm run build` also builds the complete website from a clean checkout.
+minijs.summyt.net is plain files on Cloudflare, with no server code. `wrangler.jsonc` in the root names the site and its address.
 
-To deploy Studio independently, import this repository as a second Vercel project with Root Directory `playground` and access to files outside that directory enabled. `playground/vercel.json` installs the repository's dependencies, builds Studio and publishes `playground/dist`. After deploying, add these rules to the main site's `vercel.json`, replacing `YOUR-STUDIO-PROJECT.vercel.app` with the second project's stable production hostname:
-
-```json
-{
-  "redirects": [
-    { "source": "/studio", "destination": "/studio/", "permanent": true }
-  ],
-  "rewrites": [
-    {
-      "source": "/studio/:path*",
-      "destination": "https://YOUR-STUDIO-PROJECT.vercel.app/:path*"
-    }
-  ]
-}
+```bash
+npm run site:build              # writes site/dist
+npm run serve -w site           # look at it on http://localhost:8799
+npx wrangler deploy             # builds and publishes
 ```
 
-Merge these fields with the existing build settings. The rewrite forwards Studio pages, assets, manifest and service worker while preserving `/studio/` in the browser. Its relative Vite base supports both the direct project URL and the proxied path. Cloudflare DNS keeps pointing the domain at the main Vercel project; path routing happens in Vercel.
+`site/index.html` is the front page. `scripts/build-pages.mjs` writes the games pages, privacy, terms and the page for a wrong address, and `scripts/build-guide.mjs` turns `docs/` into the guide.
 
 ## Releasing the desktop app
 

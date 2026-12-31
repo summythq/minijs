@@ -393,6 +393,19 @@ Directions: `left right up down`. `up` is negative y.
 
 Each `show text` action owns one text slot. Running it again replaces that slot's content. Text stays on screen until `restart game`. Interpolation: `"Score: {score}"`. Integers print without decimals; other numbers print at most 2 decimals. Text position is screen space (HUD), unaffected by camera. Default color white, font `10px monospace` at internal resolution.
 
+### 4.6b Rooms, own numbers, flow and effects
+
+[Bigger games](bigger-games.md) shows every phrase. The parts that need care:
+
+- **Own numbers.** `has NAME N` is stored per copy (`world.numbers`). A target is a number of the whole game (`score`) or of a thing (`bat health`, `bat angle`).
+- **Per copy.** `if`, `while`, `when ... changes`, and `when <condition>` about an own number, angle, scale, opacity, `is touching` or `is on the screen` run once for every copy of the first thing they mention, unless the rule is already about one. Other `when <condition>` rules keep asking about the first copy, as before.
+- **The other.** `the other coin` is the second copy in `when coin touches coin` and `coin is touching coin`. `is touching` makes the other name mean the one it found, for the lines under it.
+- **Waiting.** A list of actions with `wait` in it becomes a script (`waits.js`). It remembers which copies its names meant. A copy that is gone makes lines about it do nothing. In `always` and `while` rules a script starts again only after it finished. Scripts of a room stop when it closes.
+- **Over time.** `over N seconds [ease]` changes a number of a thing, a number of the game, or `camera zoom`, `game speed` and `game darkness` (`effects.js`). Asking again for the same end does not start over. A plain `set` cancels it.
+- **Rooms.** The first room opens before the first tick. A change happens at the end of the tick: `room ends` rules, then everything that is not kept goes, then the new room's settings, maps and starts, then `room starts` rules on the next tick. Kept: what starts outside rooms, and what rules outside rooms make in the first tick. Covers close for 20 ticks with the game frozen, then open for 24 while it runs.
+- **Pause and stop.** Paused: ticks and timers stand still, and only rules that start with a press, release, click or button run. Stopped by a rule: only those that say `restart game` or go to a room. Stopped by the page (`game.stop()`): nothing.
+- **Saved.** `NAME starts at N and is saved` is loaded at the start, written at most twice a second, and survives `restart game`.
+
 ### 4.7 Errors
 
 Every error has: `code` (stable string), `message` (plain sentence), optional `hint` (what to do), `line`, `col` (1-based). Typos get Levenshtein suggestions over known names and keywords (distance <= 2): message `I don't know what "cion" is.` hint `Did you mean "coin"?`.
@@ -407,10 +420,12 @@ Error codes (runtime): `image-missing`, `too-many-things`, `runtime-math` (divis
 
 1. Input snapshot: poll gamepads, compute pressed/released edges since last tick for keys, mouse buttons and gamepad buttons, apply the stick deadzone, then update controls.
 2. State machines enter their first state for new instances (and the game on its first tick). Pre-physics rules, in source order: `game starts`, timers, key, mouse, gamepad, control, condition, `always`; then rules inside states. Then each machine's `always` lines and `go to` checks.
-3. Physics for each live instance not `fixed`:
-   - if `falls`: `vy += gravity`
-   - `x += vx + mx`, then if `solid`: push out of other solid instances on x; zero `vx` if blocked
-   - `y += vy + my`, then if `solid`: push out on y; if pushed up set `onGround`, zero `vy` if blocked
+   Before the rules, scripts whose wait is over go on and timed changes move one step. Rules of the open room run after the ones outside.
+3. Physics. `fixed` instances move first. Then for each other live instance:
+   - if `falls`: `vy += gravity`; then `drag` and `top speed`
+   - go along with the `fixed` instance it stood on
+   - `x += vx + mx`, then if `solid`: push out of other solid instances on x; zero `vx` (or reflect it, with `bounces`) if blocked
+   - `y += vy + my`, then if `solid`: push out on y; if pushed up set `onGround`, zero or reflect `vy` if blocked. `solid from above` only blocks what comes down on it
    - reset `mx`, `my` (the `move` displacement)
 4. Rebuild spatial hash; post-physics rules in source order: `touches`, `touches ... tile`, `leaves the screen`.
 5. Apply deferred removals, then spawns. Over 10,000 live instances stops the game with `too-many-things`.
@@ -420,7 +435,7 @@ Error codes (runtime): `image-missing`, `too-many-things`, `runtime-math` (divis
 
 ### 5.2 Render
 
-`requestAnimationFrame` drives render. Draw position = lerp(previous, current, alpha) where alpha is the fraction of the next tick accumulated. Spawned and teleported instances snap (previous = current). Draw order: tile layers behind things, thing declaration order then instance creation order, tile layers in front, particles, text. Camera centers on the `camera follows` instance, clamped to `camera stays inside` when set.
+`requestAnimationFrame` drives render. Draw position = lerp(previous, current, alpha) where alpha is the fraction of the next tick accumulated. Spawned and teleported instances snap (previous = current). Draw order: layers below 0, tile layers behind things, things by layer, then declaration order, then creation order, tile layers in front, particles, darkness and lights, things that stay on the screen, text, screen flash, room cover. Camera centers on the `camera follows` instance, clamped to `camera stays inside` when set.
 
 ### 5.3 Errors at runtime
 
@@ -437,11 +452,13 @@ if (program) {
   const game = await start(program, canvas, {
     assetsBase: '/assets/',   // or assets: a loader with load(src) -> { src, width, height, source, missing }
     keyTarget: canvas,        // where to hear keys; default window
+    saveKey: 'my-game',       // names the game for saved numbers; default is the page address
     touchButtons: 'auto',     // 'auto' (touch screens, when the game asks), 'always', 'never'
   })
   game.on('error', (e) => showError(e))   // replays earlier errors (e.g. missing images) to new listeners
   game.on('log', (text, tick) => {})      // lines from `log "..."`
   game.on('stop', () => {})
+  game.on('restart', () => {})            // a rule started the game again after `stop game`
   await game.reload(nextProgram)
   game.stop()          // stops simulation
   game.destroy()       // removes listeners, cancels frame loop
@@ -509,11 +526,12 @@ always
 
 ## 7a. Known v1 limitations
 
-- `stop game` freezes everything, including key rules. Restarting after a stop needs the host (playground Restart button calls `game.reload`).
-- `<thing> touches <same thing>` binds only the first instance of each pair.
-- Every shape collides as its bounding box (circles too).
-- Camera follow is unclamped unless the game sets `camera stays inside`.
-- `fixed` solid things moved by `move` do not carry riders.
+- Solids block as boxes, also when `round`, turned or squashed. `round` and `hitbox` only change what touches.
+- `looks like "x.sprite"` reads a drawn character: JSON with `width`, `height`, `palette` and `animations` (`name`, `fps`, `frames`), one character per pixel as in `.tileset`. Its animations can be played by name like `animation` lines. The first one is the base look.
+- `animates itself` picks one every tick from how the thing moved: `run`/`walk`/`move`, `jump`/`fly`, `fall` (else the jumping one), else the first. It sets `flip` from the sideways direction. While a rule's `play` is running, it only turns the thing; `stop animation` hands it back.
+- Camera follow is unclamped unless the game or room sets `camera stays inside`.
+- `around walls` sees `fixed` solids and solid tiles, on a grid of at most 160 by 160 cells, rebuilt every 20 ticks.
+- At most 5,000 waits run at once; more are skipped.
 - `or` cannot join two event triggers; use a `control`.
 - Gamepads are numbered in the order the browser reports them; unplugging pad 1 makes the next one pad 1.
 - `log` builds a string every time it runs; fine for debugging, avoid it in `always` rules of shipped games.

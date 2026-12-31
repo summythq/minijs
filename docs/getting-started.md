@@ -22,8 +22,8 @@ minijs Studio is where you write and play your games. Pick one:
 
 | Option | Best for | How |
 |---|---|---|
-| **In your browser** | Trying it right now | Go to [minijs.ambytion.net/studio](https://minijs.ambytion.net/studio/). Nothing to install. |
-| **Desktop app** | Working with real folders on your computer | [Download it](https://github.com/ambytionhq/minijs/releases/latest) for Mac, Windows or Linux. |
+| **In your browser** | Trying it right now | Go to [minijs.summyt.net/studio](https://minijs.summyt.net/studio/). Nothing to install. |
+| **Desktop app** | Working with real folders on your computer | [Download it](https://github.com/summythq/minijs/releases/latest) for Mac, Windows or Linux. |
 
 Both versions save your work on their own and keep working without internet once they have loaded.
 

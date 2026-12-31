@@ -20,7 +20,7 @@ minijs Studio is where you write, play and share your games. It works the same i
 
 | | Browser | Desktop app |
 |---|---|---|
-| Get it | [minijs.ambytion.net/studio](https://minijs.ambytion.net/studio/) | [Download](https://github.com/ambytionhq/minijs/releases/latest) for Mac, Windows, Linux |
+| Get it | [minijs.summyt.net/studio](https://minijs.summyt.net/studio/) | [Download](https://github.com/summythq/minijs/releases/latest) for Mac, Windows, Linux |
 | Saves your projects | Inside the browser, on your computer | Inside the app, or in real folders you choose |
 | Open a real folder | Chrome and Edge only, asks permission again after a restart | Yes, no permission prompts |
 | Double-click a `.mini` file to open it | No | Yes |
@@ -33,15 +33,15 @@ minijs Studio is where you write, play and share your games. It works the same i
 
 The home page shows:
 
-- **New game**: starts a new project with a small starter game in `game.mini`, ready to change.
-- **Tutorial**: a 10-minute lesson that builds a platformer one rule at a time, with instructions right beside your code. It remembers which step you were on.
-- **Recently edited**: your projects, newest first. Click one to open it. The **⋯** menu on each project has **Rename**, **Duplicate**, **Download zip** and **Delete**.
-- **Find your next idea**: three full games (a platformer, an arcade shooter and an adventure). Click **Play** to try one, or open it to read how it was made.
-- **Little games to learn from**: small examples, each showing one idea, like clicking, falling rocks or gamepads.
-- **Add existing**:
-  - **Import a game**: open a `.zip` made with **Export → Whole project** or **Download zip**.
+- **Your games**: the newest ones stand in the field with their game running on the screen. Click one to open it. The **⋯** menu on each has **Rename**, **Make a copy**, **Download as a zip** and **Delete**.
+- **New game**: starts with a small platformer you can change. If you drew a hero in the tutorial, they're already in it.
+- **Bring one in**:
+  - **Import a game**: open a `.zip` made with **Export → Whole project** or **Download as a zip**.
   - **Paste a game**: paste a share link or game code someone sent you.
-  - **Open folder**: work straight in a folder on your computer (desktop app, Chrome and Edge). If the folder has no game yet, Studio offers to add a starter one.
+  - **Open a folder**: work straight in a folder on your computer (desktop app, Chrome and Edge). If the folder has no game yet, Studio offers to add a starter one.
+- **This game is broken**: the tutorial. Every part is a small game with something wrong in it. Fix a sentence and carry on. It remembers where you were.
+- **Games to take apart**: full games to play, open and change.
+- **Small ones, one idea each**: short examples, like clicking, falling rocks or gamepads.
 
 **Editing an example:** you can change any example and play your version. Your changes are kept. To make it a project of your own, click **Make my own copy**. To undo your changes to a file, click **Reset this file**.
 
@@ -51,9 +51,9 @@ When you open a project you see:
 
 | Area | What it's for |
 |---|---|
-| **Left** | The project name, **Share** and **Export**, and the **Files** list. **Your projects** goes back home. **Help** opens a searchable list of everything minijs understands. |
+| **Left** | The project name, **Share** and **Export**, and the **Files** list. **Your games** goes back home. **Help** opens a searchable list of everything minijs understands. |
 | **Middle** | The open file. Type here. The note at the top tells you when it's saved. |
-| **Right** | Your game, and under it four tabs: **Problems**, **Messages**, **Game values** and **Controls**. |
+| **Right** | Your game, and under it four tabs: **Problems**, **Messages**, **Values** and **Controls**. |
 
 The game restarts on its own a moment after you stop typing, so you see every change right away.
 
@@ -94,6 +94,7 @@ Some files open as pictures instead of text. In the Files list, they show a tiny
 
 | File | Opens as | Guide |
 |---|---|---|
+| `.sprite` | Draw a character and its animations | [Draw a character](characters.md) |
 | `.tilemap` | Paint a level with tiles, in layers, and place things | [Tile maps](tilemaps.md) |
 | `.tileset` | Draw tiles pixel by pixel, with autotile and animation | [Making your own tiles](tilemaps.md#making-your-own-tiles) |
 | `.particles` | Sliders and a live preview | [Particles](particles.md) |
@@ -125,10 +126,10 @@ Gamepads: connect one, then press any button on it so the browser notices it.
 |---|---|
 | **Problems** | Anything wrong with your game, in plain words, with a hint about how to fix it. Click a problem to jump to its line. The game won't start while there are problems in the file, so fix the first one and the rest often go away. See [Fixing problems](problems.md). |
 | **Messages** | Lines written by `log "..."` in your game, plus notes like "Restarted". Players never see these. |
-| **Game values** | Every number in your game and how many of each thing exist, updating live. |
+| **Values** | Every number in your game and how many of each thing exist, updating live. |
 | **Controls** | Which keys, mouse buttons and gamepad buttons the game sees as pressed, and your `control`s lighting up. |
 
-**Game values** and **Messages** are the best way to find out why a game isn't doing what you expect. For example, if a "you win" message never appears, watch the score in Game values to see whether it really reaches the number you're checking.
+**Values** and **Messages** are the best way to find out why a game isn't doing what you expect. For example, if a "you win" message never appears, watch the score in Values to see whether it really reaches the number you're checking.
 
 ## Sharing and exporting
 
@@ -140,9 +141,9 @@ Click **Share** to get:
 |---|---|
 | **Play link** | Opens straight into your game, ready to play, with a full-screen button |
 | **Remix link** | Opens your game with its code in Studio, so they can change it and make it theirs |
-| **Game code** | Text they can paste into Studio with **Add existing → Paste a game**. Works with no internet. |
+| **Game code** | Text they can paste into Studio with **Bring one in → Paste a game**. Works with no internet. |
 
-The whole game, including its pictures, is packed inside the link itself. Nothing is uploaded anywhere. Very big pictures make very long links, so keep pictures small.
+The whole game, including its pictures, is packed inside the link itself, so a link uploads nothing. Very big pictures make very long links, so keep pictures small.
 
 ### Export
 
@@ -151,7 +152,7 @@ Click **Export** to download your game:
 | Option | What you get |
 |---|---|
 | **Game as one file** | A single `.html` file that plays in any web browser, even offline. Email it, put it on a USB stick, or upload it to a site like itch.io. |
-| **Whole project** | A `.zip` of every file, to back up your work or move it to another computer. Open it again with **Add existing → Import a game**. |
+| **Whole project** | A `.zip` of every file, to back up your work or move it to another computer. Open it again with **Bring one in → Import a game**. |
 | **Game as an app** (desktop only) | A real app that opens straight into your game, with no editor. Players don't need minijs. Pick a folder, then zip the result to send it. |
 
 Exporting needs a game with no problems. Fix anything in the **Problems** tab first.
@@ -162,7 +163,7 @@ People opening an exported app for the first time see the same warning as the de
 
 Everything saves on its own as you type. You never need to press save, though **Ctrl+S** (or **Cmd+S** on a Mac) saves and runs if you like the habit.
 
-- **In the browser**, projects are stored inside that browser on that computer. They don't follow you to other computers or other browsers. **Clearing your browser's site data for minijs deletes them.** Use **Download zip** or **Export → Whole project** now and then to keep a backup.
+- **In the browser**, projects are stored inside that browser on that computer. They don't follow you to other computers or other browsers. **Clearing your browser's site data for minijs deletes them.** Use **Download as a zip** or **Export → Whole project** now and then to keep a backup.
 - **In the desktop app**, projects are stored by the app on your computer.
 - **Opened folders** save straight into that folder, so the files are always right there in Finder or Explorer.
 

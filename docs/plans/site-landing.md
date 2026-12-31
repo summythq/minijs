@@ -50,7 +50,7 @@ The maximum page width is 1280px. Interactive buttons are pills; content contain
 6. Studio: pinned explanation beside two screenshots and four concise benefits. Flat mobile fallback.
 7. Rule marquee: actual language examples, one moving band, pause control.
 8. Download: full-width action panel, OS-aware label, original public-release destination, alternatives.
-9. Questions and footer: existing answers and links, appearance selection, Ambytion attribution.
+9. Questions and footer: existing answers and links, appearance selection, summyt attribution.
 
 ## Behaviour and accessibility
 

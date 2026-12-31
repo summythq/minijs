@@ -3,7 +3,7 @@
   "productName": "minijs Studio",
   "mainBinaryName": "minijs-studio",
   "version": "../../../package.json",
-  "identifier": "net.ambytion.minijs",
+  "identifier": "net.summyt.minijs",
   "build": {
     "beforeDevCommand": "npm --prefix ../.. run dev -- --port 5174 --strictPort",
     "devUrl": "http://localhost:5174",
@@ -34,9 +34,9 @@
   "bundle": {
     "active": true,
     "targets": "all",
-    "publisher": "Ambytion",
-    "copyright": "Copyright 2026 Ambytion. Apache License 2.0.",
-    "homepage": "https://minijs.ambytion.net",
+    "publisher": "summyt",
+    "copyright": "Copyright 2026 summyt. Apache License 2.0.",
+    "homepage": "https://minijs.summyt.net",
     "category": "DeveloperTool",
     "shortDescription": "Make 2D games by writing plain sentences.",
     "longDescription": "minijs Studio is a small editor for minijs, a game language made of plain English rules. Write a rule, see it play, and export games anyone can run.",
@@ -92,7 +92,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEZENkZBN0JCMkY1RDUxQjEKUldTeFVWMHZ1NmR2L2ZRbGZIQitFcXprR21mcnpQWjROazByMWNzQlFneXJaOGlJTXpKQU54UmMK",
       "endpoints": [
-        "https://github.com/ambytionhq/minijs/releases/latest/download/latest.json"
+        "https://github.com/summythq/minijs/releases/latest/download/latest.json"
       ],
       "windows": {
         "installMode": "passive"

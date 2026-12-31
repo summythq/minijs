@@ -3,11 +3,12 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "minijs.ambytion.net: the landing page, with the Studio at /studio/ and playable games at /play/.",
+  "description": "minijs.summyt.net: the landing page, with the Studio at /studio/ and playable games at /play/.",
   "license": "Apache-2.0",
   "scripts": {
     "dev": "vite",
     "build": "npm --prefix .. run build && npm --prefix .. run games:export && vite build && node ../scripts/assemble-site.mjs",
+    "serve": "cd .. && npx --yes wrangler@4 dev --port 8799",
     "preview": "vite preview"
   },
   "dependencies": {

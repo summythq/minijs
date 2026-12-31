@@ -1,2 +1,4 @@
 User-agent: *
 Allow: /
+
+Sitemap: https://minijs.summyt.net/sitemap.xml

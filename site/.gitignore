@@ -1,3 +1,4 @@
 dist
 # Made by `npm run games:export`.
 public/play
+.wrangler

@@ -240,30 +240,21 @@ when count of gem is 0
 
 ## Game over with a restart key
 
-`stop game` stops *every* rule, including key presses, so a restart key can't work after it. Instead, keep a number that says whether the game is still being played, and check it in your rules:
+After `stop game`, a rule that starts with a key, a click or a button can still restart the game:
 
 ```mini
-playing starts at 1
 lives starts at 3
 
-when right key is held and playing is 1
-  move player right 2
-when left key is held and playing is 1
-  move player left 2
-
-when player touches enemy and playing is 1
-  subtract 1 from lives
-  set player x to 40
-
 when lives is 0
-  set playing to 0
-  show text "Game over! Press R to play again."
+  show huge text "Game over"
+  show text "Press R to play again" at 100, 120
+  stop game
 
 when r key is pressed
   restart game
 ```
 
-`restart game` puts every thing and number back how they started, including `playing`.
+For a button instead of a key, see [Buttons, pausing and starting over](bigger-games.md#buttons-pausing-and-starting-over).
 
 ## A title screen
 
@@ -484,7 +475,7 @@ when player touches coin
   log "got a coin, score is now {score}"
 ```
 
-The **Game values** tab shows every number in your game and how many of each thing exist, live as you play. The **Controls** tab shows which keys and buttons the game thinks are pressed. More in [Using Studio](studio.md#the-tabs-under-the-game).
+The **Values** tab shows every number in your game and how many of each thing exist, live as you play. The **Controls** tab shows which keys and buttons the game thinks are pressed. More in [Using Studio](studio.md#the-tabs-under-the-game).
 
 ## Paint a level instead of writing it
 

@@ -59,8 +59,8 @@ put('garden.tilemap', {
     { name: 'Coins and spikes', rows: rows(items), solid: false, front: false, parallax: 1, visible: true },
   ],
   things: [
-    { thing: 'beetle', x: 22 * 16, y: 9 * 16 },
-    { thing: 'beetle', x: 40 * 16, y: 9 * 16 },
+    { thing: 'slime', x: 22 * 16, y: 9 * 16 },
+    { thing: 'slime', x: 40 * 16, y: 9 * 16 },
   ],
 })
 

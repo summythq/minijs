@@ -1,13 +1,12 @@
 # Star Defender
-# Rocks and aliens fall faster every wave. Shoot them before they reach you.
+# Rocks and aliens come down faster every wave. Every third wave brings the mothership.
 # Move: arrows, A and D, the gamepad, or drag with the mouse or a finger.
-# Fire: space, Z, gamepad A or RT, or hold the mouse. Hold to keep firing.
-# R or the gamepad Start button plays again.
+# Fire: space, Z, gamepad A or RT, or hold the mouse. Hold it to keep firing.
+# Catch a star for triple shots and a heart for one more life.
 
 game
-  size 320 by 180
-  pixel art
-  background #0b1020
+  size 480 by 270
+  background #0d1730
   touch buttons
 
 control go-left
@@ -27,239 +26,412 @@ control fire
   gamepad rt
   mouse
 
-control start-over
-  r key
-  gamepad start
-
 score starts at 0
+best starts at 0 and is saved
 lives starts at 3
 wave starts at 1
-playing starts at 0
-rock-speed starts at 0.8
-drift starts at 0.7
+triple starts at 0
+safe starts at 0
+speed starts at 1
+
+music tune "tune.music"
+sound pew like laser
+sound crack like explosion
+sound bonk like hurt
+sound shine like powerup
+sound cheer like win
+particles bits like explosion
+particles sparkle like sparkle
+particles party like confetti
+
+# The sky, back to front.
+
+thing space
+  looks like "space.webp"
+  size 480 by 320
+  starts at 0, -25
+  layer -10
 
 thing far-star
-  looks like #3b4a6b box 1 by 1
+  looks like #8ea0c4 circle 1
+  layer -9
 
 thing near-star
-  looks like #9fb4d8 box 2 by 2
+  looks like #fff6ec circle 2
+  layer -8
 
-thing heart
-  looks like "heart.png"
-
-thing rock
-  looks like "rock.png"
-
-thing pebble
-  looks like "pebble.png"
-
-thing alien
-  looks like "alien-1.png"
-  animation wiggle "alien-1.png", "alien-2.png" at 4 fps
+thing bolt
+  looks like gold box 5 by 16
 
 thing bomb
-  looks like "bomb.png"
+  looks like "bomb.webp"
+  size 20 by 27
+  hitbox 14 by 14
+  has spin 4
 
-thing laser
-  looks like "laser.png"
+thing pebble
+  looks like "pebble.webp"
+  size 28 by 26
+  hitbox 20 by 20
+  has health 1
+  has spin 3
+
+thing rock
+  looks like "rock.webp"
+  size 56 by 56
+  hitbox 42 by 42
+  has health 3
+  has spin 1
+
+thing jelly
+  looks like "jelly.webp"
+  size 44 by 55
+  hitbox 32 by 40
+  has health 2
+  has way 1
+
+thing crab
+  looks like "crab.webp"
+  size 48 by 58
+  hitbox 34 by 36
+  has health 3
+
+thing mothership
+  looks like "mothership.webp"
+  size 170 by 125
+  hitbox 130 by 60
+  has health 70
+  has way 1.2
+
+thing power
+  looks like "star.webp"
+  size 28 by 25
+
+thing heart
+  looks like "heart.webp"
+  size 26 by 23
+
+thing flame
+  looks like orange circle 5
+  layer -1
 
 thing ship
-  looks like "ship-1.png"
-  animation thrust "ship-1.png", "ship-2.png" at 12 fps
-  starts at 152, 156
+  looks like "ship.webp"
+  size 48 by 55
+  hitbox 20 by 34
 
 thing boom
-  looks like "boom-1.png"
-  animation pop "boom-1.png", "boom-2.png", "boom-3.png" at 12 fps
+  looks like "boom.webp"
+  size 60 by 52
 
-thing title
-  looks like "title.png"
-  starts at 77, 52
+thing logo
+  looks like "logo.webp"
+  size 321 by 118
+  layer 9
 
-# A starry sky to begin with. New stars keep falling in from the top.
-map
-  "...o..o.o.oo..+....."
-  ".o...+.......oo....."
-  "...........+....o..."
-  "..........o.......o."
-  ".+o.+...o..........."
-  "......o........o...."
-  "..+.oo...oo.+.o....."
-  ".+....o+....o....o.."
-  "...................o"
-  "o..................."
-  "o...............+..."
-  "......+o............"
-  "o" is far-star
-  "+" is near-star
+thing play-button
+  looks like gold button "Play"
+  size 104 by 34
 
-# Starting and playing again
+thing again-button
+  looks like gold button "Play again"
+  size 124 by 34
 
-when any key is pressed and playing is 0 and lives is above 0
-  set playing to 1
-  remove title
-when fire is pressed and playing is 0 and lives is above 0
-  set playing to 1
-  remove title
+# Stars keep falling in every room.
 
-when start-over is pressed
-  restart game
+when game starts
+  repeat 40 times
+    make a far-star at random 0 to 480, random 0 to 270
+  repeat 14 times
+    make a near-star at random 0 to 480, random 0 to 270
+
+always
+  move far-star down 0.5 * speed
+  move near-star down 1.4 * speed
+  if far-star y is above 270
+    set far-star y to -4
+    set far-star x to random 0 to 480
+  if near-star y is above 270
+    set near-star y to -4
+    set near-star x to random 0 to 480
+
+# The rooms
+
+room title
+  logo starts at 20, 44
+  play-button starts at 128, 182
+  rock starts at 404, 14
+  ship starts at 372, 146
+  when room starts
+    set score to 0
+    set lives to 3
+    set wave to 1
+    set triple to 0
+    set safe to 0
+  when play-button is clicked
+    go to room sky with circle in tomato
+  when fire is pressed
+    go to room sky with circle in tomato
+
+room sky
+  ship starts at 216, 204
+  when room starts
+    play music tune
+    show huge text "Wave 1" for 1.2 seconds
+
+  # Trouble from above. Later waves bring more of everything.
+  when every 1 second and count of mothership is 0
+    make a rock at random 10 to 414, -60
+  when every 1.4 seconds and wave is above 1 and count of mothership is 0
+    make a pebble at random 10 to 440, -30
+  when every 2.4 seconds and wave is above 1 and count of mothership is 0
+    make a jelly at random 60 to 380, -56
+  when every 3.2 seconds and wave is above 3 and count of mothership is 0
+    make a crab at random 30 to 400, -60
+  when every 0.7 seconds and wave is above 6 and count of mothership is 0
+    make a pebble at random 10 to 440, -30
+  when every 17 seconds
+    make a heart at random 20 to 430, -28
+
+  when every 13 seconds and count of mothership is 0
+    add 1 to wave
+    if remainder of wave / 3 is 0
+      show huge text "Mothership!" for 1.4 seconds
+      make a mothership at 155, -130
+        set mothership health to 40 + wave * 8
+        glide mothership to 155, 12 over 1.6 seconds bouncily
+      shake camera 4
+    otherwise
+      show huge text "Wave {wave}" for 1.2 seconds
+
+  always
+    show big text "{score}" at 12, 10 in gold
+    show big text "wave {wave}" at 206, 10 in #87ceeb
+    show big text "{lives} up" at 412, 10 in tomato
+    if count of mothership is above 0
+      show big text "{rounded mothership health}" at 228, 30 in tomato
+
+room over
+  again-button starts at 178, 168
+  when room starts
+    stop music
+    if score is above best
+      set best to score
+      play sound cheer
+      burst party at 240, 60
+  always
+    show huge text "{score}" at 206, 64 in gold
+    show big text "Wave {wave}, best {best}" at 160, 118 in #fff6ec
+  when again-button is clicked
+    go to room title with circle in tomato
 
 # Flying
 
+when go-left is held and ship x is above 4 and room is sky
+  move ship left 4
+  set ship angle to 12 over 0.1 seconds
+when go-right is held and ship x is below 428 and room is sky
+  move ship right 4
+  set ship angle to -12 over 0.1 seconds
+when go-left is released
+  set ship angle to 0 over 0.15 seconds
+when go-right is released
+  set ship angle to 0 over 0.15 seconds
+when mouse is held and room is sky
+  set ship x to mouse x - 24
 always
-  play thrust on ship
-  play wiggle on alien
-  play pop on boom
-  move far-star down 0.4
-  move near-star down 1.2
-  move ship right gamepad stick x * 3
+  move ship right gamepad stick x * 4
 
-when go-left is held and playing is 1 and ship x is above 2
-  move ship left 3
-when go-right is held and playing is 1 and ship x is below 302
-  move ship right 3
-
-# Drag with the mouse or a finger.
-when mouse is held and playing is 1
-  set ship x to mouse x - 8
-
-when every 0.3 seconds
-  make a far-star at random 0 to 319, -2
-when every 0.7 seconds
-  make a near-star at random 0 to 318, -2
+# A flame made of little circles that shrink away.
+when every 0.04 seconds
+  for each ship
+    make a flame at ship x + random 17 to 21, ship y + 50
+always
+  move flame down 2
+  set flame scale to flame scale - 0.07
+when flame scale is below 0.1
+  remove flame
 
 # Shooting
 
-when fire is pressed and playing is 1 and count of laser is below 5
-  make a laser at ship x + 6, ship y - 4
+when every 0.13 seconds and fire is held and room is sky and count of ship is above 0
+  make a bolt at ship x + 21, ship y - 8
+  play sound pew volume 35
+  if triple is above 0
+    make a bolt at ship x + 21, ship y - 8
+      set bolt vx to -1.6
+    make a bolt at ship x + 21, ship y - 8
+      set bolt vx to 1.6
+always
+  move bolt up 8
+when every 1 second and triple is above 0
+  subtract 1 from triple
 
-when every 0.18 seconds and fire is held and playing is 1 and count of laser is below 5
-  make a laser at ship x + 6, ship y - 4
+# How everything comes down
 
 always
-  move laser up 5
-
-# Trouble from above
-
-when every 0.9 seconds and playing is 1
-  make a rock at random 0 to 304, -16
-
-# Later waves bring more of everything.
-when every 0.55 seconds and playing is 1 and wave is above 4
-  make a rock at random 0 to 304, -16
-
-when every 0.35 seconds and playing is 1 and wave is above 8
-  make a pebble at random 0 to 310, -10
-
-when every 1.7 seconds and playing is 1 and wave is above 1
-  make a pebble at random 0 to 310, -10
-
-when every 2.6 seconds and playing is 1 and wave is above 2
-  make an alien at random 16 to 288, -12
-
-when every 1.3 seconds and playing is 1 and wave is above 6
-  make an alien at random 16 to 288, -12
-
-when every 1.1 seconds and playing is 1 and count of alien is above 0
-  make a bomb at alien x + 6, alien y + 12
+  move rock down 0.9 + wave * 0.12
+  turn rock left rock spin
+  move pebble down 2 + wave * 0.15
+  turn pebble right pebble spin
+  move jelly down 0.7 + wave * 0.05
+  move jelly right jelly way
+  move crab down 0.5
+  move power down 1.3
+  move heart down 1.1
+  turn bomb left bomb spin
+  move mothership right mothership way
 
 when every 0.8 seconds
-  set drift to 0 - drift
+  set jelly way to 0 - jelly way
+  stretch jelly 15
+when mothership x is above 300
+  set mothership way to -1.2 - wave * 0.08
+when mothership x is below 10
+  set mothership way to 1.2 + wave * 0.08
 
-always
-  move rock down rock-speed
-  move pebble down rock-speed * 1.8
-  move alien down rock-speed * 0.6
-  move alien right drift
-  move bomb down 2.5
-  move heart down 0.8
-
-when every 12 seconds and playing is 1
-  add 1 to wave
-  add 0.25 to rock-speed
-  log "wave {wave}"
-
-when every 20 seconds and playing is 1
-  make a heart at random 10 to 300, -10
+when every 1.6 seconds
+  for each crab
+    make a bomb at crab x + 14, crab y + 40
+      point bomb at ship
+      push bomb forward 2.4
+when every 0.9 seconds
+  for each mothership
+    make a bomb at mothership x + random 20 to 130, mothership y + 96
+      point bomb at ship
+      push bomb forward 2.8
 
 # Hits
 
-when laser touches rock
+when bolt touches rock
+  remove bolt
+  subtract 1 from rock health
+  flash rock white
+when bolt touches pebble
+  remove bolt
+  subtract 1 from pebble health
+when bolt touches jelly
+  remove bolt
+  subtract 1 from jelly health
+  flash jelly white
+when bolt touches crab
+  remove bolt
+  subtract 1 from crab health
+  flash crab white
+when bolt touches bomb
+  remove bolt
+  burst sparkle on bomb
+  remove bomb
+when bolt touches mothership
+  burst sparkle on bolt
+  remove bolt
+  subtract 1 from mothership health
+  flash mothership white
+
+when rock health is below 1
   make a boom at rock x, rock y
-  remove the rock
-  remove the laser
   add 10 to score
-
-when laser touches pebble
-  make a boom at pebble x - 3, pebble y - 3
-  remove the pebble
-  remove the laser
+  if chance 14%
+    make a power at rock x + 15, rock y + 15
+  remove rock
+when pebble health is below 1
+  make a boom at pebble x - 14, pebble y - 14
   add 20 to score
+  remove pebble
+when jelly health is below 1
+  make a boom at jelly x - 6, jelly y
+  add 40 to score
+  remove jelly
+when crab health is below 1
+  make a boom at crab x - 4, crab y
+  add 60 to score
+  remove crab
+when mothership health is below 1
+  add 500 to score
+  set speed to 6
+  set speed to 1 over 1.5 seconds
+  shake camera 12
+  flash the screen white for 0.3 seconds
+  burst party on mothership
+  repeat 6 times
+    make a boom at mothership x + random 0 to 110, mothership y + random 0 to 60
+  make a power at mothership x + 70, mothership y + 50
+  show huge text "Boom!" for 1.4 seconds
+  remove mothership
 
-when laser touches alien
-  make a boom at alien x, alien y
-  remove the alien
-  remove the laser
-  add 50 to score
-  log "alien down, score {score}"
+states boom
+  state bang
+    on enter
+      play sound crack volume 60
+      burst bits on boom
+      shake camera 2
+      set boom scale to 1.3 over 0.2 seconds
+      fade boom out over 0.35 seconds
+    when boom opacity is below 5
+      remove boom
 
-# Ouch
+# Good things
 
-when rock touches ship and playing is 1
-  make a boom at rock x, rock y
-  remove the rock
-  subtract 1 from lives
-
-when pebble touches ship and playing is 1
-  make a boom at ship x, ship y
-  remove the pebble
-  subtract 1 from lives
-
-when bomb touches ship and playing is 1
-  make a boom at ship x, ship y
-  remove the bomb
-  subtract 1 from lives
-
-when alien touches ship and playing is 1
-  make a boom at alien x, alien y
-  remove the alien
-  subtract 1 from lives
-
-when ship touches heart and lives is below 5
-  remove the heart
+when ship touches power
+  remove power
+  set triple to 8
+  play sound shine
+  burst sparkle on ship
+  show big text "Triple shot!" on ship in gold for 1 second
+when ship touches heart
+  remove heart
   add 1 to lives
-  log "extra life"
+  play sound shine
+  burst sparkle on ship
 
-# Cleaning up
+# Ouch. A hit gives you two safe seconds.
 
-when every 0.25 seconds
-  remove boom
+when ship touches rock and safe is 0
+  set safe to 1
+when ship touches pebble and safe is 0
+  set safe to 1
+when ship touches jelly and safe is 0
+  set safe to 1
+when ship touches crab and safe is 0
+  set safe to 1
+when ship touches bomb and safe is 0
+  set safe to 1
 
-when laser leaves the screen
-  remove the laser
-when rock leaves the screen
-  remove the rock
-when pebble leaves the screen
-  remove the pebble
-when alien leaves the screen
-  remove the alien
-when bomb leaves the screen
-  remove the bomb
-when heart leaves the screen
-  remove the heart
-when far-star leaves the screen
-  remove the far-star
-when near-star leaves the screen
-  remove the near-star
+when safe is 1
+  subtract 1 from lives
+  set triple to 0
+  play sound bonk
+  shake camera 9
+  flash the screen tomato for 0.25 seconds
+  pause game for 0.08 seconds
+  set ship opacity to 45
+  wait 2 seconds
+  set ship opacity to 100
+  set safe to 0
 
-when lives is 0
-  set playing to 0
+when lives is 0 and room is sky
+  make a boom at ship x - 6, ship y
   remove ship
-  show text "Game over. Score {score}. Press R or Start to play again." in #e8f1ff
-  log "game over with {score} points"
+  set game speed to 0.3
+  wait 0.5 seconds
+  set game speed to 1
+  go to room over with fade
 
-always
-  show text "Score {score}" at 6, 12 in #e8f1ff
-  show text "Wave {wave}" at 136, 12 in #7dd3fc
-  show text "Lives {lives}" at 262, 12 in #ff8a7a
+# Things that got past you
+
+when bolt leaves the screen
+  remove bolt
+when rock leaves the screen
+  remove rock
+when pebble leaves the screen
+  remove pebble
+when jelly leaves the screen
+  remove jelly
+when crab leaves the screen
+  remove crab
+when bomb leaves the screen
+  remove bomb
+when power leaves the screen
+  remove power
+when heart leaves the screen
+  remove heart

@@ -1,0 +1,257 @@
+# Firefly: two dark caves, a lamp that runs low, and bats that follow the light.
+# Arrow keys move. Collect the embers before the lamp goes out.
+
+game
+  size 480 by 270
+  touch buttons
+  background #0b1020
+  darkness 84%
+  camera follows smoothly
+
+best starts at 0 and is saved
+embers starts at 0
+light starts at 100
+
+control go-left
+  left key
+  a key
+  gamepad left
+
+control go-right
+  right key
+  d key
+  gamepad right
+
+control go-up
+  up key
+  w key
+  gamepad up
+
+control go-down
+  down key
+  s key
+  gamepad down
+
+
+music hum "firefly.music"
+sound ding like coin
+sound squeak like hurt
+sound cheer like win
+
+# The cave wall far behind everything.
+thing cave
+  looks like "cave.webp"
+  size 640 by 427
+  starts at 0, -20
+  layer -10
+  scrolls 40%
+  repeats everywhere
+
+thing rock
+  looks like "rock.webp"
+  size 32 by 32
+  solid
+  fixed
+
+thing mushrooms
+  looks like "mushrooms.webp"
+  size 30 by 32
+  glows 44 in #21c7bd
+
+thing hole
+  looks like "hole.webp"
+  size 64 by 51
+  hitbox 30 by 30
+  glows 70 in #7de3d0
+  hidden
+
+thing ember
+  looks like "ember.webp"
+  size 24 by 28
+  glows 44 in #ff6347
+
+thing firefly
+  looks like "fly-up.webp"
+  animation buzz "fly-up.webp", "fly-down.webp" at 14 fps
+  size 30 by 29
+  hitbox 20 by 20
+  solid
+  drag 14%
+  top speed 3.2
+  glows 120 in #ffb347
+  camera follows
+
+thing bat
+  looks like "bat-up.webp"
+  animation flap "bat-up.webp", "bat-down.webp" at 8 fps
+  size 40 by 29
+  hitbox 24 by 18
+  has awake 0
+  glows 30 in #8f7bd6
+
+thing logo
+  looks like "firefly-logo.webp"
+  size 266 by 80
+  stays on the screen
+  layer 9
+
+thing start-button
+  looks like gold button "Play"
+  size 104 by 34
+  layer 10
+
+thing again-button
+  looks like gold button "Play again"
+  size 124 by 34
+  layer 10
+
+particles spark like sparkle
+
+room title
+  darkness 62%
+  camera stays inside 0, 0 to 480, 270
+  logo starts at 26, 60
+  start-button starts at 104, 166
+  firefly starts at 360, 110
+  mushrooms starts at 420, 226
+  mushrooms starts at 300, 232
+  always
+    show big text "most embers: {best}" at 88, 216 in #ffe9a3
+  when start-button is clicked
+    go to room first-cave with circle
+
+room first-cave
+  music hum
+  camera stays inside 0, 0 to 960, 480
+  map
+    tiles 32 by 32
+    "##############################"
+    "#....#.........#.............#"
+    "#.f..#....e....#....e....#...#"
+    "#....#.........#.........#...#"
+    "#....#####..####....######.e.#"
+    "#...............b............#"
+    "#..e.............#...........#"
+    "#######...####...#....########"
+    "#.....#.....u#...#..........u#"
+    "#..e..#......#...#######.....#"
+    "#............#..........#u...#"
+    "#.....#..e...#....e.......h..#"
+    "#.....#......#..........#....#"
+    "#.....#......#..........#....#"
+    "##############################"
+    "#" is rock
+    "f" is firefly
+    "e" is ember
+    "b" is bat
+    "h" is hole
+    "u" is mushrooms
+
+room deep-cave
+  music hum
+  background #160a1e
+  darkness 94%
+  camera stays inside 0, 0 to 960, 480
+  map
+    tiles 32 by 32
+    "##############################"
+    "#.........#........#.........#"
+    "#..f......#...e....#....e....#"
+    "#.........#........#.........#"
+    "#####..####...######...#######"
+    "#............................#"
+    "#..e......#...b.........b....#"
+    "#.........#................u.#"
+    "#######...#######..#####..####"
+    "#...........#................#"
+    "#..e........#.......e........#"
+    "#u..........#................#"
+    "#......#.........#.......h...#"
+    "#......#.........#...........#"
+    "##############################"
+    "#" is rock
+    "f" is firefly
+    "e" is ember
+    "b" is bat
+    "h" is hole
+    "u" is mushrooms
+
+room the-end
+  darkness 50%
+  camera stays inside 0, 0 to 480, 270
+  again-button starts at 178, 186
+  when room starts
+    hide text
+    stop music
+    play sound cheer
+  always
+    show huge text "embers {embers}" at 164, 74 in #ffe9a3
+    show big text "most ever: {best}" at 180, 126 in #8fa0c8
+  when again-button is clicked
+    restart game
+
+when go-left is held
+  push firefly left 0.6
+  face firefly left
+when go-right is held
+  push firefly right 0.6
+  face firefly right
+when go-up is held
+  push firefly up 0.6
+when go-down is held
+  push firefly down 0.6
+
+always
+  play buzz on firefly
+  play flap on bat
+  if count of firefly is above 0 and not room is title
+    show big text "embers {embers}" at 12, 10 in #ffe9a3
+    show big text "lamp {rounded light}%" at 12, 32 in #8fa0c8
+
+# The lamp burns down, faster while bats are near.
+while count of firefly is above 0 and light is above 0 and not room is title
+  subtract 0.045 from light
+
+when firefly touches ember
+  add 1 to embers
+  set light to smaller of light + 22, 100
+  set best to bigger of best, embers
+  burst spark on ember
+  play sound ding
+  squash firefly 35
+  flash firefly white
+  remove ember
+
+# Bats wake up when the light comes close, then find a way around the rocks.
+when bat is on the screen and distance from bat to firefly is below 150
+  if bat awake is 0
+    set bat awake to 1
+    show big text "!" on bat in tomato for 0.6 seconds
+    stretch bat 30
+while bat awake is 1
+  move bat toward firefly 1.2 around walls
+
+when firefly is touching bat
+  subtract 18 from light
+  play sound squeak
+  shake camera 5
+  flash screen tomato for 0.2 seconds
+  push firefly away from bat 9
+  pause game for 0.08 seconds
+
+when count of ember is 0 and count of firefly is above 0
+  show hole
+  set camera zoom to 1.25 over 0.4 seconds
+  wait 0.5 seconds
+  set camera zoom to 1 over 0.4 seconds
+
+when firefly is touching hole and count of ember is 0
+  go to the next room with circle
+
+when light is at most 0
+  set light to 0
+  set game speed to 0.3
+  fade firefly out over 0.4 seconds
+  wait 0.4 seconds
+  set game speed to 1
+  go to room the-end with fade

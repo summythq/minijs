@@ -1,68 +1,121 @@
 # Coin Dash: a top-down arcade game.
-# Shows: no gravity, arrow-key movement, a patrolling enemy, lives, and a win and lose screen.
-# Collect 10 coins. Don't let the guard catch you.
+# Shows: moving in four directions, guards on patrol, lives, and a win and lose screen.
+# Collect 10 coins. Don't let the guards catch you.
 
 game
-  size 320 by 180
-  background dark slate gray
+  size 480 by 270
+  background #6fd463
+  touch buttons
 
-score starts at 0
+coins starts at 0
 lives starts at 3
+safe starts at 0
 
-thing player
-  looks like gold box 10 by 10
-  starts at 40, 80
-  solid
+sound ding like coin
+sound bonk like hurt
+particles sparkle like sparkle
 
-thing wall
-  looks like slate gray box 320 by 8
-  starts at 0, 0
-  starts at 0, 172
+control go-left
+  left key
+  a key
+  gamepad left
+
+control go-right
+  right key
+  d key
+  gamepad right
+
+control go-up
+  up key
+  w key
+  gamepad up
+
+control go-down
+  down key
+  s key
+  gamepad down
+
+thing crate
+  looks like "crate.webp"
+  size 36 by 35
+  starts at 140, 80
+  starts at 176, 80
+  starts at 300, 170
+  starts at 300, 135
   solid
   fixed
 
-thing guard
-  looks like tomato box 12 by 12
-  starts at 150, 40
-  starts at 220, 130
+thing cactus
+  looks like "cactus.webp"
+  size 50 by 45
+  starts at 20, 214
+  starts at 404, 52
 
 thing coin
-  looks like gold circle 3
+  looks like "coin.webp"
+  size 24 by 24
+
+thing guard
+  looks like "guard.webp"
+  size 44 by 47
+  hitbox 34 by 34
+  starts at 60, 130
+  starts at 210, 210
+
+thing m
+  looks like "m.webp"
+  size 46 by 32
+  hitbox 34 by 24
+  starts at 40, 60
+  solid
 
 when game starts
-  set guard vx to 1.5
-  make a coin at 160, 90
+  set guard vx to 2
+  make a coin at 240, 130
 
-when left key is held
-  move player left 2
-when right key is held
-  move player right 2
-when up key is held
-  move player up 2
-when down key is held
-  move player down 2
+when go-left is held
+  move m left 3
+  face m left
+when go-right is held
+  move m right 3
+  face m right
+when go-up is held
+  move m up 3
+when go-down is held
+  move m down 3
+always
+  keep m on the screen
 
 # Guards turn around every two seconds.
 when every 2 seconds
   set guard vx to 0 - guard vx
 
-when player touches coin
-  remove the coin
-  add 1 to score
-  make a coin at random 20 to 300, random 20 to 150
+when m touches coin
+  add 1 to coins
+  play sound ding
+  burst sparkle on coin
+  set coin x to random 20 to 430
+  set coin y to random 50 to 230
 
-when player touches guard
+when m touches guard and safe is 0
   subtract 1 from lives
-  set player x to 40
-  set player y to 80
+  play sound bonk
+  shake camera 6
+  flash guard white
+  set m x to 40
+  set m y to 60
+  set safe to 1
+  wait 1 second
+  set safe to 0
 
-when score is 10
-  show text "You got them all!" in gold
+when coins is 10
+  show huge text "You got them all!"
   stop game
 
 when lives is 0
-  show text "Caught! Press Restart." in tomato
+  show huge text "Caught!"
   stop game
 
 always
-  show text "Coins {score}   Lives {lives}" at 6, 12
+  show big text "{coins} of 10 coins" at 12, 10 in #fff6ec
+  show big text "{lives} lives" at 400, 10 in #fff6ec

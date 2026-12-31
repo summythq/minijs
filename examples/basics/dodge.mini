@@ -1,43 +1,91 @@
-# Dodge: rocks fall from the sky. Every rock that falls past you is a point.
-# Shows: gravity on some things only, random spawning, "leaves the screen", and a timer.
+# Dodge: boulders fall from the sky. Every one that misses you is a point.
+# Shows: making things at random places, "leaves the screen", a timer, and a saved best score.
 
 game
-  size 240 by 320
-  pixel art
-  background midnight blue
+  size 270 by 400
+  background sky blue
   gravity 0.08
+  touch buttons
 
 score starts at 0
-best starts at 0
+best starts at 0 and is saved
 
-thing player
-  looks like aquamarine box 14 by 10
-  starts at 113, 290
+sound bonk like hurt
+particles dust like dust
 
-thing rock
-  looks like light slate gray box 12 by 12
+control go-left
+  left key
+  a key
+  gamepad left
+
+control go-right
+  right key
+  d key
+  gamepad right
+
+thing sky
+  looks like "sky.webp"
+  size 600 by 400
+  starts at -160, 0
+
+thing ground
+  looks like "island-long.webp"
+  size 340 by 106
+  starts at -35, 350
+
+thing boulder
+  looks like "boulder.webp"
+  size 40 by 48
+  hitbox 30 by 32
   falls
 
-when left key is held and player x is above 0
-  move player left 3
-when right key is held and player x is below 226
-  move player right 3
+thing m
+  looks like "m.webp"
+  size 52 by 36
+  hitbox 36 by 24
+  starts at 109, 318
+
+thing again
+  looks like gold button "Play again"
+  size 124 by 36
+  starts at 73, 220
+  hidden
+
+when go-left is held
+  move m left 4
+  face m left
+when go-right is held
+  move m right 4
+  face m right
+always
+  keep m on the screen
 
 when every 0.6 seconds
-  make a rock at random 0 to 228, -14
+  make a boulder at random 0 to 230, -50
 
 # After 20 seconds, a surprise wave.
 when after 20 seconds
-  make a rock at random 0 to 228, -14
-  make a rock at random 0 to 228, -40
+  show huge text "Uh oh" for 1 second
+  repeat 4 times
+    make a boulder at random 0 to 230, random -200 to -50
 
-when rock leaves the screen
-  remove the rock
+when boulder y is above 330
+  burst dust on boulder
   add 1 to score
+  remove boulder
 
-when rock touches player
-  show text "Bonk! Score {score}" in salmon
+when boulder touches m
+  play sound bonk
+  shake camera 8
+  squash m 60
+  set best to bigger of best, score
+  show huge text "Bonk!" at 88, 130 in tomato
+  show again
   stop game
 
+when again is clicked
+  restart game
+
 always
-  show text "{score}" at 8, 16 in white
+  show big text "{score}" at 12, 10 in #fff6ec
+  show big text "best {best}" at 190, 10 in #fff6ec

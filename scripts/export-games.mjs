@@ -2,8 +2,8 @@
 // Studio's Export button does. Output: <out>/<game>.html (default site/public/play).
 // Run: node scripts/export-games.mjs [out-dir]
 
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
 import { build } from 'vite'
 import { compile, formatError } from '@minijs/lang'
 import { MemoryFs } from '../playground/src/files/memory-fs.js'
@@ -15,6 +15,8 @@ const GAMES = [
   ['cloud-hopper', 'Cloud Hopper'],
   ['star-defender', 'Star Defender'],
   ['crypt-dash', 'Crypt Dash'],
+  ['firefly', 'Firefly', 'basics/firefly.mini'],
+  ['lantern-garden', 'Lantern Garden'],
 ]
 
 async function playerSource() {
@@ -36,19 +38,23 @@ async function playerSource() {
 
 const player = await playerSource()
 mkdirSync(OUT, { recursive: true })
-for (const [folder, title] of GAMES) {
-  const dir = join(ROOT, 'examples', folder)
-  const source = readFileSync(join(dir, 'game.mini'), 'utf8')
+for (const [folder, title, file = `${folder}/game.mini`] of GAMES) {
+  const path = join(ROOT, 'examples', file)
+  const dir = dirname(path)
+  const source = readFileSync(path, 'utf8')
   const { program, errors } = compile(source)
   if (!program) throw new Error(`${folder}: ${errors.map(formatError).join('\n')}`)
   /** @type {Record<string, string | Blob>} */
   const files = { 'game.mini': source }
-  for (const name of readdirSync(join(dir, 'assets'))) {
-    files[`assets/${name}`] = new Blob([readFileSync(join(dir, 'assets', name))], { type: 'image/png' })
+  for (const name of readdirSync(dir)) if (!name.endsWith('.mini') && name !== 'assets') files[name] = readFileSync(join(dir, name), 'utf8')
+  for (const name of existsSync(join(dir, 'assets')) ? readdirSync(join(dir, 'assets')) : []) {
+    files[`assets/${name}`] = new Blob([readFileSync(join(dir, 'assets', name))], { type: name.endsWith('.webp') ? 'image/webp' : 'image/png' })
   }
   const fs = new MemoryFs(folder, files)
   const images = await collectImages(fs, 'game.mini', program)
-  const html = exportHtml({ title, program, images, files: await collectFiles(fs, 'game.mini', program), playerSource: player })
+  const shot = join(ROOT, 'site/public/shots', `${folder}.webp`)
+  const cover = existsSync(shot) ? `data:image/webp;base64,${readFileSync(shot).toString('base64')}` : undefined
+  const html = exportHtml({ title, cover, program, images, files: await collectFiles(fs, 'game.mini', program), playerSource: player })
   writeFileSync(join(OUT, `${folder}.html`), html)
   console.log(`wrote ${join(OUT, `${folder}.html`)} (${(html.length / 1024).toFixed(0)} KB)`)
 }

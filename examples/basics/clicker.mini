@@ -1,42 +1,76 @@
 # Cookie Clicker, tiny edition.
-# Shows: clicking on things, counters, buying helpers, and text in different colors.
+# Shows: clicking on things, counters, buying helpers, and text that floats away.
 
 game
-  size 320 by 200
-  background #2b2118
+  size 480 by 270
+  background #ffcf8a
+  gravity 0.25
 
 cookies starts at 0
 helpers starts at 0
 price starts at 10
 
+sound crunch like hit
+sound ding like powerup
+particles crumbs like dust
+
+thing crumb-cookie
+  looks like "cookie.webp"
+  size 24 by 24
+  falls
+  layer -1
+
 thing cookie
-  looks like peru circle 32
-  starts at 128, 56
+  looks like "cookie.webp"
+  size 150 by 151
+  starts at 60, 66
+
+thing oven
+  looks like "oven.webp"
+  size 48 by 52
 
 thing shop
-  looks like sea green box 96 by 24
-  starts at 208, 160
+  looks like tomato button "Buy an oven"
+  size 132 by 36
+  starts at 312, 212
 
 when mouse is clicked on the cookie
   add 1 to cookies
-  change cookie to look like sandy brown circle 32
+  squash cookie 20
+  change cookie to look like "cookie-bite.webp"
+  play sound crunch
+  burst crumbs on cookie
+  make a crumb-cookie at mouse x, mouse y
+    push crumb-cookie up 5
+    set crumb-cookie vx to random -3 to 3
 
-when mouse is clicked
-  change cookie to look like peru circle 32
+when mouse is released
+  change cookie to look like "cookie.webp"
 
-when mouse is clicked on the shop and cookies is more than price - 1
-  subtract price from cookies
-  add 1 to helpers
-  add 5 to price
+when crumb-cookie leaves the screen
+  remove crumb-cookie
 
-when every 1 second
+# Every oven bakes one cookie a second.
+when shop is clicked
+  if cookies is at least price
+    subtract price from cookies
+    add 1 to helpers
+    add 5 to price
+    play sound ding
+    if helpers is at most 5
+      make an oven at 230 + helpers * 32, 96
+        stretch oven 40
+  otherwise
+    shake camera 2
+
+when every 1 second and helpers is above 0
   add helpers to cookies
+  squash oven 12
 
 when cookies is above 99
-  show text "Cookie master!" at 8, 190 in gold
+  show huge text "Cookie master!" for 2 seconds
 
 always
-  show text "Cookies: {cookies}" at 8, 16 in wheat
-  show text "Helpers: {helpers}" at 8, 30 in wheat
-  show text "Buy helper ({price})" at 212, 176 in white
-  show text "Click the cookie!" at 112, 140 in tan
+  show huge text "{cookies}" at 20, 12 in #fff6ec
+  show big text "{helpers} ovens" at 336, 40 in #fff6ec
+  show big text "next one: {price}" at 322, 186 in #fff6ec

@@ -92,12 +92,12 @@
  ],
  "things": [
   {
-   "thing": "beetle",
+   "thing": "slime",
    "x": 352,
    "y": 144
   },
   {
-   "thing": "beetle",
+   "thing": "slime",
    "x": 640,
    "y": 144
   }

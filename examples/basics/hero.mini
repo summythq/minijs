@@ -1,40 +1,61 @@
 # Hero: pictures and animation.
-# Shows: image looks, a walk animation that plays while you move, and jumping onto platforms.
-# The pictures live in examples/assets.
+# Shows: a picture for a look, two more that make it walk, turning around, and jumping.
+# The pictures live in the assets folder next to this file.
 
 game
-  size 256 by 144
-  pixel art
-  background light sky blue
-  gravity 0.35
+  size 480 by 270
+  background sky blue
+  gravity 0.4
+  camera follows smoothly
+  camera stays inside 0, 0 to 960, 270
+
+thing sky
+  looks like "sky.webp"
+  size 810 by 270
+  starts at 0, 0
+  scrolls 20%
+  repeats across
+
+thing floor
+  looks like "island-long.webp"
+  size 290 by 90
+  starts at 0, 196
+  starts at 285, 196
+  starts at 670, 196
+  solid from above
+  fixed
+
+thing ledge
+  looks like "island-small.webp"
+  size 92 by 94
+  starts at 180, 128
+  starts at 578, 150
+  solid from above
+  fixed
+
+thing cactus
+  looks like "cactus.webp"
+  size 56 by 50
+  starts at 430, 150
+  starts at 850, 150
 
 thing hero
-  looks like "hero-idle.png"
-  animation walk "hero-1.png", "hero-2.png", "hero-3.png" at 8 fps
-  starts at 24, 80
+  looks like "m.webp"
+  animation walk "m-step1.webp", "m-step2.webp" at 9 fps
+  starts at 40, 120
+  size 66 by 46
   solid
   falls
   camera follows
 
-thing floor
-  looks like olive drab box 800 by 16
-  starts at -100, 128
-  solid
-  fixed
-
-thing ledge
-  looks like saddle brown box 48 by 8
-  starts at 120, 96
-  starts at 200, 72
-  starts at 290, 52
-  solid
-  fixed
-
 when left key is held
-  move hero left 1.5
+  move hero left 3
+  face hero left
   play walk on hero
+
 when right key is held
-  move hero right 1.5
+  move hero right 3
+  face hero right
   play walk on hero
 
 when left key is released
@@ -43,9 +64,19 @@ when right key is released
   stop animation on hero
 
 when up key is pressed and hero is on the ground
-  push hero up 6
+  push hero up 9
+  stretch hero 25
 when space key is pressed and hero is on the ground
-  push hero up 6
+  push hero up 9
+  stretch hero 25
+
+when hero lands
+  squash hero 25
+
+when hero y is above 300
+  set hero x to 40
+  set hero y to 60
+  stop hero
 
 always
-  show text "Arrows to walk, up to jump" at 4, 10 in dark slate gray
+  show big text "Arrows to walk, up to jump" at 12, 10 in #fff6ec

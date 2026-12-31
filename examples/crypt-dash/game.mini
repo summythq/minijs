@@ -1,14 +1,14 @@
 # Crypt Dash
-# Find all 8 gems, grab the key, open the door, and take the stairs out.
-# Ghosts drift back and forth. Touch one and you start over at the entrance.
-# Move: arrows, WASD, the d-pad or the left stick. R or Start plays again.
+# Find all 8 gems and the skull key, open the door, and take the stairs out.
+# White ghosts float back and forth. Angry ones come after your light.
+# Move: arrows, WASD, or a gamepad. Space flashes your lantern and scares ghosts away.
 
 game
-  size 320 by 180
-  pixel art
-  background #1a1625
+  size 480 by 270
+  background #15101f
+  darkness 82%
   touch buttons
-  camera stays inside 0, 0 to 480, 320
+  camera follows smoothly
 
 control go-left
   left key
@@ -30,205 +30,382 @@ control go-down
   s key
   gamepad down
 
-control start-over
-  r key
-  gamepad start
+control flash-light
+  space key
+  gamepad a
 
 gems starts at 0
 keys starts at 0
-lives starts at 3
-time starts at 0
-playing starts at 1
-drift starts at 0.8
+lives starts at 4
+seconds starts at 0
+fastest starts at 0 and is saved
+drift starts at 1.8
 
-# Listed back to front: floor cracks first, the title last.
-thing crack
-  looks like "crack.png"
+# Goes up to 100. Then the lantern can flash again.
+oil starts at 100
+# 1 while a ghost can't hurt you.
+safe starts at 0
+
+music tune "tune.music"
+sound ding like coin
+sound jingle like powerup
+sound boo like hurt
+sound smash like hit
+sound whoosh like laser
+sound cheer like win
+particles sparkle like sparkle
+particles bits like hit
+particles party like confetti
+
+# Back to front
+
+thing floor
+  looks like "floor.webp"
+  size 288 by 288
+  starts at 0, 0
+  layer -10
+  repeats everywhere
 
 thing wall
-  looks like "wall.png"
+  looks like "wall.webp"
+  size 36 by 36
   solid
   fixed
 
 thing torch
-  looks like "torch-1.png"
-  animation flicker "torch-1.png", "torch-2.png" at 6 fps
+  looks like "torch.webp"
+  size 20 by 31
+  glows 90 in #ff9d42
 
 thing stairs
-  looks like "stairs.png"
+  looks like "stairs.webp"
+  size 52 by 58
+  hitbox 30 by 30
+  glows 80 in #ffd400
+
+thing pot
+  looks like "pot.webp"
+  size 28 by 29
 
 thing gem
-  looks like "gem-1.png"
-  animation shine "gem-1.png", "gem-1.png", "gem-2.png" at 4 fps
+  looks like "gem.webp"
+  size 28 by 24
+  glows 34 in #2ee6cd
 
 thing old-key
-  looks like "key.png"
+  looks like "key.webp"
+  size 20 by 36
+  glows 40 in #ffd400
+
+thing heart
+  looks like "heart.webp"
+  size 24 by 21
+  glows 28 in #ff6347
 
 thing door
-  looks like "door.png"
+  looks like "door.webp"
+  size 36 by 42
   solid
   fixed
 
-thing ghost-across
-  looks like "ghost-1.png"
-  animation float "ghost-1.png", "ghost-2.png" at 3 fps
-
-thing ghost-down
-  looks like "ghost-1.png"
-  animation float "ghost-1.png", "ghost-2.png" at 3 fps
-
-thing explorer
-  looks like "explorer-1.png"
-  animation walk "explorer-1.png", "explorer-2.png" at 8 fps
-  starts at 18, 18
+thing m
+  looks like "m.webp"
+  animation walk "m-step1.webp", "m-step2.webp" at 9 fps
+  size 32 by 22
+  hitbox 24 by 18
   solid
+  glows 120 in #ffdf9e
   camera follows
 
-thing title
-  looks like "title.png"
-  starts at 95, 50
+thing ghost
+  looks like "ghost.webp"
+  size 34 by 37
+  hitbox 22 by 24
+  glows 30 in #cfe8ff
+  layer 2
 
-map
-  "##############################"
-  "#......#.....g......#.......g#"
-  "#.g....#.###########.........#"
-  "#......#.#.........#.###D#####"
-  "###.####.#.h.......#.#.......#"
-  "#.......g#.........#.#...E...#"
-  "#.#####..#######.###.#.......#"
-  "#.#...#..............#########"
-  "#.#.k.#..h...................#"
-  "#.#...#......................#"
-  "#.##.##.######.####.###..##.##"
-  "#...v...#.........#...#......#"
-  "#.......#....g....#.v.#......#"
-  "#.......#.........#...#..#####"
-  "####.####...#######...#......#"
-  "#........h............#...g..#"
-  "#.g...................#......#"
-  "#..........###.....#.........#"
-  "#..........#.......#.....g...#"
-  "##############################"
-  "#" is wall
-  "g" is gem
-  "k" is old-key
-  "D" is door
-  "E" is stairs
-  "h" is ghost-across
-  "v" is ghost-down
+thing angry-ghost
+  looks like "angry.webp"
+  size 40 by 34
+  hitbox 24 by 22
+  has awake 0
+  glows 36 in #ff6347
+  layer 2
 
-# Torches on the walls and cracks in the floor.
-map
-  "......t.t........t......t...t."
-  "........x..x...........x......"
-  "........................x....."
-  ".......................t.t...."
-  ".............................."
-  "....x.......................x."
-  ".............t.........x......"
-  "....................x....t..t."
-  ".....x........xx.............."
-  ".............................."
-  ".....t.....t.t..............t."
-  ".............x..x......x......"
-  "....x........................."
-  "..........................t..."
-  "..tt.........................."
-  "...x.........................."
-  "...........................x.."
-  ".............................."
-  ".............................."
-  ".............................."
-  "t" is torch
-  "x" is crack
+thing gem-badge
+  looks like "gem.webp"
+  size 22 by 19
+  stays on the screen
+  layer 9
 
-when any key is pressed
-  remove title
-when mouse is clicked
-  remove title
+thing heart-badge
+  looks like "heart.webp"
+  size 22 by 19
+  stays on the screen
+  layer 9
 
-# Moving
+thing key-badge
+  looks like "key.webp"
+  size 12 by 21
+  stays on the screen
+  layer 9
+  hidden
 
-when go-left is held and playing is 1
-  move explorer left 1.6
-when go-right is held and playing is 1
-  move explorer right 1.6
-when go-up is held and playing is 1
-  move explorer up 1.6
-when go-down is held and playing is 1
-  move explorer down 1.6
+thing lantern-badge
+  looks like "lantern.webp"
+  size 18 by 28
+  stays on the screen
+  layer 9
 
-always
-  move explorer right gamepad stick x * 1.6
-  move explorer down gamepad stick y * 1.6
+thing logo
+  looks like "logo.webp"
+  size 230 by 134
+  stays on the screen
+  layer 9
 
-when any key is held
-  play walk on explorer
+thing play-button
+  looks like gold button "Play"
+  size 104 by 34
+
+thing again-button
+  looks like gold button "Play again"
+  size 124 by 34
+
+# The rooms
+
+room title
+  darkness 60%
+  camera stays inside 0, 0 to 480, 270
+  logo starts at 26, 36
+  play-button starts at 90, 188
+  torch starts at 296, 60
+  torch starts at 430, 60
+  ghost starts at 390, 92
+  m starts at 330, 170
+  when room starts
+    set gems to 0
+    set keys to 0
+    set lives to 4
+    set seconds to 0
+    set oil to 100
+    set safe to 0
+  when play-button is clicked
+    go to room crypt with circle
+  when flash-light is pressed
+    go to room crypt with circle
+
+room crypt
+  camera stays inside 0, 0 to 1080, 720
+  gem-badge starts at 10, 9
+  heart-badge starts at 92, 9
+  key-badge starts at 148, 8
+  lantern-badge starts at 450, 8
+  map
+    tiles 36 by 36
+    "##############################"
+    "#@.....#.....g......#.......g#"
+    "#.g....#.###########.........#"
+    "#....o.#.#.........#.###D#####"
+    "###.####.#.h..o....#.#.......#"
+    "#.......g#.........#.#...E...#"
+    "#.#####..#######.###.#.......#"
+    "#.#...#..............#########"
+    "#.#.k.#..h.................o.#"
+    "#.#o..#......................#"
+    "#.##.##.######.####.###..##.##"
+    "#...v...#.........#...#......#"
+    "#.......#....g....#.v.#...o..#"
+    "#.......#.........#...#..#####"
+    "####.####...#######...#......#"
+    "#........h....o.......#...g..#"
+    "#.g...................#......#"
+    "#..........###.....#.........#"
+    "#o.........#.......#.....g..o#"
+    "##############################"
+    "@" is m
+    "#" is wall
+    "g" is gem
+    "o" is pot
+    "k" is old-key
+    "D" is door
+    "E" is stairs
+    "h" is ghost
+    "v" is angry-ghost
+  map
+    tiles 36 by 36
+    "......t.t........t......t...t."
+    ".............................."
+    ".............................."
+    ".......................t.t...."
+    ".............................."
+    ".............................."
+    ".............t................"
+    ".........................t..t."
+    ".............................."
+    ".............................."
+    ".....t.....t.t..............t."
+    ".............................."
+    ".............................."
+    "..........................t..."
+    "..tt.........................."
+    ".............................."
+    ".............................."
+    ".............................."
+    ".............................."
+    ".............................."
+    "t" is torch
+  when room starts
+    play music tune
+  when every 1 second
+    add 1 to seconds
+  always
+    show big text "{gems}/8" at 38, 10 in #2ee6cd
+    show big text "{lives}" at 120, 10 in tomato
+
+room out
+  darkness 0%
+  background #ffd400
+  camera stays inside 0, 0 to 480, 270
+  m starts at 224, 150
+  again-button starts at 178, 208
+  when room starts
+    stop music
+    play sound cheer
+    burst party on m
+    if fastest is 0 or seconds is below fastest
+      set fastest to seconds
+  when every 0.8 seconds
+    squash m 25
+  always
+    show huge text "You got out!" at 146, 46 in #fff6ec
+    show big text "{seconds} seconds, fastest {fastest}" at 126, 100 in #fff6ec
+  when again-button is clicked
+    go to room title with circle
+
+room caught
+  darkness 45%
+  camera stays inside 0, 0 to 480, 270
+  ghost starts at 223, 32
+  again-button starts at 178, 176
+  when room starts
+    stop music
+  always
+    show huge text "Boo." at 204, 84 in #fff6ec
+    show big text "{gems} of 8 gems" at 182, 136 in #2ee6cd
+  when again-button is clicked
+    go to room title with circle
+
+# Walking
+
+when go-left is held and not room is title
+  move m left 2.4
+  face m left
+  play walk on m
+when go-right is held and not room is title
+  move m right 2.4
+  face m right
+  play walk on m
+when go-up is held and not room is title
+  move m up 2.4
+  play walk on m
+when go-down is held and not room is title
+  move m down 2.4
+  play walk on m
 when any key is released
-  stop animation on explorer
-
-# The crypt comes alive
-
-always
-  play flicker on torch
-  play shine on gem
-  play float on ghost-across
-  play float on ghost-down
-  move ghost-across right drift
-  move ghost-down down drift
-
-when every 2 seconds
-  set drift to 0 - drift
-
-when every 1 second and playing is 1
-  add 1 to time
-
-# Treasure
-
-when explorer touches gem
-  remove the gem
-  add 1 to gems
-  log "gem {gems} of 8"
-
-when explorer touches old-key
-  remove the old-key
-  add 1 to keys
-  log "found the key"
-
-when explorer touches door and keys is above 0
-  remove the door
-  subtract 1 from keys
-  log "the door creaks open"
-
-when explorer touches stairs and gems is below 8
-  log "the stairs won't open until you have all 8 gems"
-
-when explorer touches stairs and gems is 8 and playing is 1
-  set playing to 0
-  stop animation on explorer
-  show text "You escaped with all 8 gems in {time} seconds!" in #a78bfa
-  log "escaped in {time} seconds"
+  stop animation on m
 
 # Ghosts
 
-when explorer touches ghost-across and playing is 1
-  subtract 1 from lives
-  set explorer x to 18
-  set explorer y to 18
-  log "a ghost got you"
+always
+  move ghost right drift
+when every 2 seconds
+  set drift to 0 - drift
 
-when explorer touches ghost-down and playing is 1
+when angry-ghost is on the screen and distance from angry-ghost to m is below 150
+  if angry-ghost awake is 0
+    set angry-ghost awake to 1
+    stretch angry-ghost 40
+    show big text "!" on angry-ghost in tomato for 0.6 seconds
+while angry-ghost awake is 1
+  move angry-ghost toward m 1.5 around walls
+
+when m touches ghost and safe is 0
+  set safe to 1
+when m touches angry-ghost and safe is 0
+  push angry-ghost away from m 5
+  set safe to 1
+
+when safe is 1
   subtract 1 from lives
-  set explorer x to 18
-  set explorer y to 18
-  log "a ghost got you"
+  play sound boo
+  shake camera 7
+  flash the screen #cfe8ff for 0.25 seconds
+  set m opacity to 45
+  wait 2 seconds
+  set m opacity to 100
+  set safe to 0
 
 when lives is 0
-  set playing to 0
-  show text "The crypt keeps you. Press R or Start to try again." in #e0f2fe
+  go to room caught with fade
 
-when start-over is pressed
-  restart game
+# The lantern
+
+when flash-light is pressed and oil is 100 and room is crypt
+  set oil to 0
+  play sound whoosh
+  burst sparkle on m
+  set game darkness to 20 over 0.1 seconds
+  if angry-ghost awake is 1
+    set angry-ghost awake to 0
+    fade angry-ghost out over 0.5 seconds
+  add 100 to oil over 4 seconds steadily
+  wait 0.6 seconds
+  set game darkness to 82 over 0.8 seconds
+  wait 2.5 seconds
+  fade angry-ghost in over 0.5 seconds
 
 always
-  show text "Gems {gems}/8   Keys {keys}   Lives {lives}   {time}s" at 6, 12 in #e0f2fe
+  set lantern-badge opacity to 25 + oil * 0.75
+
+# Treasure
+
+when m touches gem
+  add 1 to gems
+  play sound ding
+  burst sparkle on gem
+  remove gem
+
+when m touches pot
+  play sound smash
+  burst bits on pot
+  if chance 40% and count of heart is 0
+    make a heart at pot
+  remove pot
+
+when m touches heart
+  add 1 to lives
+  play sound jingle
+  remove heart
+
+when m touches old-key
+  add 1 to keys
+  play sound jingle
+  burst sparkle on old-key
+  show key-badge
+  remove old-key
+
+when m touches door
+  if keys is above 0
+    subtract 1 from keys
+    hide key-badge
+    play sound smash
+    burst bits on door
+    remove door
+  otherwise
+    show big text "It needs a key" on door for 1 second
+
+when m touches stairs
+  if gems is 8
+    go to room out with circle in gold
+  otherwise
+    show big text "{8 - gems} gems to go" on stairs for 1 second

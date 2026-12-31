@@ -1,46 +1,89 @@
+# Platformer: run, jump, and catch 10 stars.
+# Shows: gravity, islands you can jump up through, a camera that follows, and winning.
+
 game
-  size 320 by 180
-  pixel art
+  size 480 by 270
   background sky blue
   gravity 0.4
+  touch buttons
+  camera follows smoothly
+  camera stays inside 0, 0 to 1200, 270
 
-score starts at 0
+stars starts at 0
 
-thing player
-  looks like orange box 12 by 16
-  starts at 40, 100
+thing sky
+  looks like "sky.webp"
+  size 810 by 270
+  starts at 0, 0
+  scrolls 20%
+  repeats across
+
+thing ground
+  looks like "island-long.webp"
+  size 290 by 90
+  starts at 0, 204
+  starts at 440, 204
+  starts at 880, 204
+  solid from above
+  fixed
+
+thing step
+  looks like "island-small.webp"
+  size 92 by 94
+  starts at 318, 150
+  starts at 760, 150
+  solid from above
+  fixed
+
+thing star
+  looks like "star.webp"
+  size 28 by 25
+
+thing m
+  looks like "m.webp"
+  starts at 40, 140
+  size 46 by 32
+  hitbox 34 by 26
   solid
   falls
   camera follows
 
-thing ground
-  looks like seagreen box 640 by 20
-  starts at 0, 160
-  solid
-  fixed
-
-thing coin
-  looks like gold circle 4
+sound hop like jump
+sound ding like coin
 
 when left key is held
-  move player left 2
+  move m left 3
+  face m left
 
 when right key is held
-  move player right 2
+  move m right 3
+  face m right
 
-when up key is pressed and player is on ground
-  push player up 7
+when up key is pressed and m is on ground
+  push m up 9
+  play sound hop
 
-when player touches coin
-  remove the coin
-  add 1 to score
+when space key is pressed and m is on ground
+  push m up 9
+  play sound hop
 
-when every 2 seconds
-  make a coin at random 0 to 600, 140
+when every 1.5 seconds
+  make a star at random 20 to 1140, random 60 to 160
 
-when score is 10
-  show text "You win!"
+when m touches star
+  remove the star
+  add 1 to stars
+  play sound ding
+
+# Fell off? Back to the start.
+when m y is above 300
+  set m x to 40
+  set m y to 60
+  stop m
+
+when stars is 10
+  show huge text "You win!"
   stop game
 
 always
-  show text "Score: {score}" at 4, 4
+  show big text "{stars} of 10" at 12, 10 in #fff6ec

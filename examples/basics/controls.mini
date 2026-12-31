@@ -2,12 +2,12 @@
 # Move with the arrows, WASD, a gamepad d-pad, or the gamepad's left stick.
 # Phones and tablets get on-screen buttons.
 # Dash with space, shift, gamepad A, or the right mouse button while moving.
-# Pop targets by touching them, or by clicking them with the mouse.
+# Pop balloons by touching them, or by clicking them with the mouse.
 # Open the Console and Input tabs under the game to watch it all happen.
 
 game
-  size 320 by 180
-  background dark slate gray
+  size 480 by 270
+  background sky blue
   touch buttons
 
 control go-left
@@ -42,62 +42,66 @@ control dash
 
 pops starts at 0
 
-thing player
-  looks like aquamarine box 10 by 10
-  starts at 155, 85
-  solid
+sound pop like hit
+particles bits like confetti
 
-thing edge-across
-  looks like slate gray box 320 by 4
+thing sky
+  looks like "sky.webp"
+  size 480 by 270
   starts at 0, 0
-  starts at 0, 176
-  solid
-  fixed
-
-thing edge-down
-  looks like slate gray box 4 by 180
-  starts at 0, 0
-  starts at 316, 0
-  solid
-  fixed
 
 thing target
-  looks like tomato circle 6
+  looks like "balloon.webp"
+  size 50 by 72
+  layer 1
+
+thing player
+  looks like "m.webp"
+  size 46 by 32
+  starts at 217, 119
+  layer 2
 
 when go-left is held
-  move player left 2
+  move player left 3
 when go-right is held
-  move player right 2
+  move player right 3
 when go-up is held
-  move player up 2
+  move player up 3
 when go-down is held
-  move player down 2
+  move player down 3
+
+always
+  keep player on the screen
 
 # The stick gives a number from -1 to 1, so it can move at any speed.
 always
-  move player right gamepad stick x * 3
-  move player down gamepad stick y * 3
+  move player right gamepad stick x * 4
+  move player down gamepad stick y * 4
 
 when dash is pressed and go-left is held
-  move player left 24
+  move player left 40
 when dash is pressed and go-right is held
-  move player right 24
+  move player right 40
 when dash is pressed and go-up is held
-  move player up 24
+  move player up 40
 when dash is pressed and go-down is held
-  move player down 24
+  move player down 40
 
 when every 1.5 seconds
-  make a target at random 20 to 290, random 20 to 150
+  make a target at random 10 to 420, random 10 to 190
 
 when player touches target
+  burst bits on target
   remove the target
   add 1 to pops
+  play sound pop
   log "touched a target, {pops} popped"
 
 when mouse is clicked on the target
+  burst bits on target
   remove the target
   add 1 to pops
+  play sound pop
   log "clicked a target, {pops} popped"
 
 when mouse is over the target
@@ -110,5 +114,5 @@ when any key is pressed and pops is 0
   log "a key was pressed"
 
 always
-  show text "Pops: {pops}" at 6, 14
-  show text "Keys, mouse, gamepad or touch" at 8, 164 in light gray
+  show big text "{pops} popped" at 12, 10 in #fff6ec
+  show big text "Keys, mouse, gamepad or touch" at 12, 240 in #fff6ec

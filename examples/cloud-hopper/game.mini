@@ -1,15 +1,14 @@
 # Cloud Hopper
-# Run right, hop the gaps, grab all 20 stars, and touch the flag.
+# Hop from island to island, grab the stars, and catch the balloon at the end.
 # Move: arrows, A and D, or a gamepad. Jump: up, W, space, or gamepad A.
-# R or the gamepad Start button starts over. Phones get on-screen buttons.
+# Hold jump to go higher. Land on a bird to bounce off it.
 
 game
-  size 320 by 180
-  pixel art
-  background #8fd3ff
-  gravity 0.35
+  size 480 by 270
+  background #8fd3f4
+  gravity 0.42
   touch buttons
-  camera stays inside -160, 0 to 2208, 228
+  camera follows smoothly
 
 control go-left
   left key
@@ -27,209 +26,373 @@ control jump
   space key
   gamepad a
 
-control start-over
-  r key
-  gamepad start
-
 stars starts at 0
+best starts at 0 and is saved
 lives starts at 3
-time starts at 0
-playing starts at 1
-saw-speed starts at 1
-respawn-x starts at 48
+flying starts at 0
 
-# Things are drawn in the order they are listed, so the sky goes first.
-thing sky-cloud
-  looks like "sky-cloud.png"
-  starts at -90, 18
-  starts at 120, 40
-  starts at 330, 12
-  starts at 520, 34
-  starts at 760, 16
-  starts at 980, 42
-  starts at 1180, 20
-  starts at 1400, 36
-  starts at 1620, 14
-  starts at 1850, 40
-  starts at 2080, 22
+# Where you go back to: the last island you stood on.
+safe-x starts at 0
+safe-y starts at 0
+ouch starts at 0
+rest starts at 0
 
-thing grass
-  looks like "grass.png"
-  solid
+# Which way things bob. It turns around again and again.
+bob starts at 0.4
+
+music tune "tune.music"
+sound hop like jump
+sound ding like coin
+sound bonk like hurt
+sound cheer like win
+particles sparkle like sparkle
+particles dust like dust
+particles party like confetti
+particles drops like rain
+
+# The world, back to front.
+
+thing sky
+  looks like "sky.webp"
+  size 810 by 270
+  starts at 0, 0
+  layer -10
+  scrolls 12%
+  repeats across
+
+thing puff
+  looks like "puff.webp"
+  size 170 by 74
+  layer -5
+  scrolls 45%
+
+thing small
+  looks like "island-small.webp"
+  size 92 by 94
+  solid from above
   fixed
 
-thing dirt
-  looks like "dirt.png"
-  solid
+thing middle
+  looks like "island-middle.webp"
+  size 168 by 103
+  solid from above
   fixed
 
-thing cloud
-  looks like "cloud.png"
-  solid
+thing long
+  looks like "island-long.webp"
+  size 290 by 90
+  solid from above
   fixed
+
+# A cloud you can ride.
+thing sleepy
+  looks like "sleepy.webp"
+  size 96 by 52
+  has way 1
+  solid from above
+  fixed
+
+thing thorns
+  looks like "thorns.webp"
+  size 48 by 36
+  hitbox 28 by 20
 
 thing star
-  looks like "star-1.png"
-  animation twinkle "star-1.png", "star-2.png" at 3 fps
+  looks like "star.webp"
+  size 28 by 25
 
-thing spikes
-  looks like "spikes.png"
+thing storm
+  looks like "storm.webp"
+  size 64 by 58
+  hitbox 44 by 40
 
-thing saw
-  looks like "saw-1.png"
-  animation spin "saw-1.png", "saw-2.png" at 12 fps
+thing bird
+  looks like "bird.webp"
+  size 40 by 27
+  hitbox 28 by 20
 
-thing flag
-  looks like "flag-1.png"
-  animation wave "flag-1.png", "flag-2.png" at 4 fps
+thing balloon
+  looks like "balloon.webp"
+  size 85 by 122
+  hitbox 40 by 60 at 26, 60
 
-thing hero
-  looks like "hero-idle.png"
-  animation walk "hero-walk-1.png", "hero-idle.png", "hero-walk-2.png", "hero-idle.png" at 10 fps
-  starts at 48, 132
+thing m
+  looks like "m.webp"
+  animation walk "m-step1.webp", "m-step2.webp" at 9 fps
+  size 46 by 32
+  hitbox 32 by 26
   solid
   falls
+  top speed 10
   camera follows
 
-thing title
-  looks like "title.png"
-  starts at -23, 80
+thing star-badge
+  looks like "star.webp"
+  size 22 by 20
+  stays on the screen
+  layer 9
 
-# The level. Each letter places one thing, 16 pixels apart.
-map
-  at -160, 4
-  "d..................................................................................................................................................d"
-  "d..................................................................................................................................................d"
-  "d..................................................................................................................................................d"
-  "d.............................................................*.*.*.....................................*.*.*......................................d"
-  "d.............................................................ccccc....................................cccccc.................*....................d"
-  "d...............................*.................*...............................S.................*..............................................d"
-  "d....................*..........c.....*.*.........cc...............................*................cc.......................##....................d"
-  "d.................................#########............*...cc............*....................................c............##dd......F.............d"
-  "d..............*..*...............ddddddddd...S........cc........S....##...................*....ccc...............S.*S.....dddd....................d"
-  "d###################..#########...ddddddddd##########.....############dd#########....###########...............############dddd####################d"
-  "dddddddddddddddddddd..ddddddddd...ddddddddddddddddddd.....ddddddddddddddddddddddd....ddddddddddd...............ddddddddddddddddddddddddddddddddddddd"
-  "dddddddddddddddddddd..ddddddddd...ddddddddddddddddddd.....ddddddddddddddddddddddd....ddddddddddd...............ddddddddddddddddddddddddddddddddddddd"
-  "dddddddddddddddddddd..ddddddddd...ddddddddddddddddddd.....ddddddddddddddddddddddd....ddddddddddd...............ddddddddddddddddddddddddddddddddddddd"
-  "dddddddddddddddddddd..ddddddddd...ddddddddddddddddddd.....ddddddddddddddddddddddd....ddddddddddd...............ddddddddddddddddddddddddddddddddddddd"
-  "#" is grass
-  "d" is dirt
-  "c" is cloud
-  "*" is star
-  "S" is saw
-  "F" is flag
+thing m-badge
+  looks like "m.webp"
+  size 27 by 18
+  stays on the screen
+  layer 9
 
-# Spikes are half a tile tall, so their map sits 8 pixels lower.
-map
-  at -160, 12
-  "...................................................................................................................................................."
-  "...................................................................................................................................................."
-  "...................................................................................................................................................."
-  "...................................................................................................................................................."
-  "...................................................................................................................................................."
-  "...................................................................................................................................................."
-  "...................................................................................................................................................."
-  "...................................................................................................................................................."
-  "..........................^^................^............................^....^..........^^..............................^.........................."
-  "...................................................................................................................................................."
-  "...................................................................................................................................................."
-  "...................................................................................................................................................."
-  "...................................................................................................................................................."
-  "...................................................................................................................................................."
-  "^" is spikes
+thing logo
+  looks like "logo.webp"
+  size 249 by 118
+  stays on the screen
+  layer 9
 
-# Moving
+thing play-button
+  looks like gold button "Play"
+  size 104 by 34
 
-when go-left is held and playing is 1
-  move hero left 2
-when go-right is held and playing is 1
-  move hero right 2
+thing again-button
+  looks like gold button "Play again"
+  size 124 by 34
 
-when go-left is held and hero is on the ground
-  play walk on hero
-when go-right is held and hero is on the ground
-  play walk on hero
+# The rooms
+
+room title
+  camera stays inside 0, 0 to 480, 270
+  puff starts at 300, 24
+  logo starts at 22, 40
+  play-button starts at 95, 178
+  middle starts at 290, 180
+  bird starts at 268, 84
+  star starts at 418, 86
+  star starts at 384, 60
+  m starts at 350, 140
+  when room starts
+    set lives to 3
+    set stars to 0
+  when every 1.6 seconds
+    push m up 4
+    squash m 20
+  when play-button is clicked
+    go to room morning with circle in tomato
+  when jump is pressed
+    go to room morning with circle in tomato
+
+# Every letter is one thing, 30 pixels apart. Move a letter to move the thing.
+room morning
+  camera stays inside 0, 0 to 2880, 270
+  puff starts at 60, 40
+  puff starts at 420, 90
+  puff starts at 780, 30
+  puff starts at 1180, 80
+  star-badge starts at 10, 8
+  m-badge starts at 402, 9
+  map
+    tiles 30 by 30
+    "................................................................................................"
+    "................................................................................................"
+    ".......................b...*..................................b..........*.........z.......B...."
+    ".....................*...................*......*.......*..........*............................"
+    "..............*...........s.......*........................s............s...............b......."
+    "..@...*.............s................t......n.......C...........n..............................."
+    "............n..................l.............................................l............n....."
+    "l..............................................................................................."
+    "................................................................................................"
+    "@" is m
+    "s" is small
+    "n" is middle
+    "l" is long
+    "C" is sleepy
+    "t" is thorns
+    "z" is storm
+    "*" is star
+    "b" is bird
+    "B" is balloon
+  when room starts
+    play music tune
+    show huge text "Morning" for 1.4 seconds
+
+room thunder
+  background #55708f
+  darkness 32%
+  camera stays inside 0, 0 to 3180, 270
+  puff starts at 120, 30
+  puff starts at 560, 80
+  puff starts at 960, 24
+  puff starts at 1360, 70
+  star-badge starts at 10, 8
+  m-badge starts at 402, 9
+  map
+    tiles 30 by 30
+    ".........................................................................................................."
+    ".........................................................................................................."
+    "...........................*......z............*.........b..............b...*......z................B....."
+    "..............*......*...............b...*.....................*...........................*.............."
+    "..@...*...................s...................s....C.......................s.............................."
+    ".............s....C.............*.......s....................t.....C....................C................."
+    "l..............................n...........................n....................n...............l........."
+    ".........................................................................................................."
+    ".........................................................................................................."
+    "@" is m
+    "s" is small
+    "n" is middle
+    "l" is long
+    "C" is sleepy
+    "t" is thorns
+    "z" is storm
+    "*" is star
+    "b" is bird
+    "B" is balloon
+  when room starts
+    start drops on the screen
+    show huge text "Thunder" for 1.4 seconds
+  when every 4 seconds
+    set game darkness to 5 over 0.05 seconds
+    wait 0.15 seconds
+    set game darkness to 32 over 0.7 seconds
+
+room landed
+  camera stays inside 0, 0 to 480, 270
+  middle starts at 156, 212
+  balloon starts at 194, 96
+  puff starts at 300, 40
+  again-button starts at 178, 226
+  when room starts
+    stop music
+    play sound cheer
+    set best to bigger of best, stars
+    burst party on balloon
+  always
+    show huge text "{stars} of 20 stars" at 128, 36 in #fff6ec
+    show text "Your best: {best}" at 190, 76 in #fff6ec
+  when again-button is clicked
+    go to room title with circle in tomato
+
+room fell
+  darkness 60%
+  again-button starts at 178, 160
+  when room starts
+    stop music
+  always
+    show huge text "Out of hops" at 146, 80 in #fff6ec
+    show big text "{stars} of 20 stars" at 180, 126 in #fff6ec
+  when again-button is clicked
+    go to room title with circle in tomato
+
+# Running and jumping
+
+when go-left is held and flying is 0
+  move m left 3.2
+  face m left
+  play walk on m
+when go-right is held and flying is 0
+  move m right 3.2
+  face m right
+  play walk on m
 when go-left is released
-  stop animation on hero
+  stop animation on m
 when go-right is released
-  stop animation on hero
+  stop animation on m
 
-when jump is pressed and hero is on the ground and playing is 1
-  push hero up 6.2
-  change hero to look like "hero-jump.png"
+when jump is pressed and m is on the ground and flying is 0
+  push m up 9
+  stretch m 25
+  play sound hop
+# Let go early for a small hop.
+when jump is released and m vy is below -4
+  set m vy to -4
 
-when hero is on the ground
-  change hero to look like "hero-idle.png"
+when m lands
+  squash m 25
+  burst dust on m
 
-# The title goes away when you start playing.
+always
+  if m x is below 0
+    set m x to 0
 
-when any key is pressed
-  remove title
-when jump is pressed
-  remove title
-when mouse is clicked
-  remove title
+# The islands remember you.
+when m touches small
+  set safe-x to small x + 24
+  set safe-y to small y - 40
+when m touches middle
+  set safe-x to middle x + 24
+  set safe-y to middle y - 40
+when m touches long
+  set safe-x to long x + 24
+  set safe-y to long y - 40
 
 # The world moves
 
 always
-  play twinkle on star
-  play spin on saw
-  play wave on flag
-  move saw right saw-speed
+  move star down bob
+  move storm down bob * 2.4
+  move sleepy right sleepy way
 
+when every 1.2 seconds
+  set bob to 0 - bob
 when every 1.5 seconds
-  set saw-speed to 0 - saw-speed
+  set sleepy way to 0 - sleepy way
 
-when every 1 second and playing is 1
-  add 1 to time
+while bird is on the screen and not room is title
+  face bird left
+  move bird left 1.3
+  move bird down bob
 
-# Stars and the flag
+# Stars and birds
 
-when hero touches star
-  remove the star
+when m touches star
   add 1 to stars
-  log "star {stars} of 20"
+  play sound ding
+  burst sparkle on star
+  remove star
 
-when hero x is above 816
-  set respawn-x to 816
-  log "checkpoint 1"
+when m touches bird
+  if m vy is above 1
+    set m vy to -9
+    play sound hop
+    burst sparkle on bird
+    squash m 30
+    remove bird
+  otherwise
+    set ouch to 1
 
-when hero x is above 1616
-  set respawn-x to 1616
-  log "checkpoint 2"
+when m touches storm
+  set ouch to 1
+when m touches thorns
+  set ouch to 1
+when m y is above 290
+  set rest to 0
+  set ouch to 1
 
-when hero touches flag and playing is 1
-  set playing to 0
-  show text "You made it! {stars} of 20 stars in {time} seconds." in #1e3a8a
-  log "finished in {time} seconds with {stars} stars"
-
-# Ouch
-
-when hero touches spikes and playing is 1
-  subtract 1 from lives
-  set hero x to respawn-x
-  set hero y to 132
-  stop hero
-
-when hero touches saw and playing is 1
-  subtract 1 from lives
-  set hero x to respawn-x
-  set hero y to 132
-  stop hero
-
-when hero y is above 240 and playing is 1
-  subtract 1 from lives
-  set hero x to respawn-x
-  set hero y to 132
-  stop hero
+# Ouch. One rule for everything that hurts.
+when ouch is 1
+  set ouch to 0
+  if rest is 0 and flying is 0
+    set rest to 1
+    subtract 1 from lives
+    play sound bonk
+    shake camera 6
+    flash the screen tomato for 0.2 seconds
+    set m x to safe-x
+    set m y to safe-y
+    stop m
+    flash m white
+    wait 1 second
+    set rest to 0
 
 when lives is 0
-  set playing to 0
-  show text "Out of lives. Press R or Start to try again." in #e04545
+  go to room fell with fade
 
-when start-over is pressed
-  restart game
+# Catch the balloon
+
+when m touches balloon and flying is 0
+  set flying to 1
+  hide m
+  play sound cheer
+  burst party on balloon
+  glide balloon to balloon x + 60, -140 over 1.8 seconds slowly
+  wait 1.6 seconds
+  set flying to 0
+  go to the next room with circle in gold
 
 always
-  show text "Stars {stars}/20   Lives {lives}   Time {time}" at 6, 12 in #1e3a8a
+  if count of star-badge is above 0 and not room is fell
+    show big text "{stars}" at 38, 9 in #fff6ec
+    show big text "{lives}" at 434, 9 in #fff6ec
